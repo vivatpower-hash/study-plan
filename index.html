@@ -7,11 +7,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="แผนสอบ">
 <title>แผนอ่านสอบ ผช.+อัยการ</title>
 <style>
-html,body{height:100%;height:100dvh;max-height:100%;max-height:100dvh;overflow:hidden}body{font-family:-apple-system,"Sarabun","TH SarabunPSK",sans-serif;margin:0;background:#f3f5f9;color:#1b2433;display:flex;flex-direction:column}#wrap{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+body{font-family:-apple-system,"Sarabun","TH SarabunPSK",sans-serif;margin:0;background:#f3f5f9;color:#1b2433;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 header{background:#1f3a5f;color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px}
 header h1{font-size:19px;margin:0}header .sub{font-size:13px;opacity:.85}
 .bar{height:7px;background:#ffffff40;border-radius:4px;margin-top:6px}.bar i{display:block;height:100%;background:#ffd34d;border-radius:4px}
-main{padding:10px 10px 16px}
+main{padding:10px}
 .day{background:#fff;border-radius:14px;padding:10px 12px;margin:0 0 10px;box-shadow:0 1px 3px #0001;border-left:6px solid #8aa}
 .day.light{border-left-color:#4a90d9;background:#f4f9ff}.day.mock{border-left-color:#d9534f}.day.today{outline:2px solid #ffb400}
 .dh{display:flex;justify-content:space-between;align-items:center;font-weight:600}
@@ -26,7 +26,7 @@ main{padding:10px 10px 16px}
 .btns{display:flex;flex-direction:column;gap:4px}
 button{font:inherit;font-size:13px;border:0;border-radius:8px;padding:6px 9px;background:#e5e9f0}
 button.ok{background:#2e9d5b;color:#fff}button.pri{background:#1f3a5f;color:#fff}
-nav{flex-shrink:0;position:relative;z-index:100;display:flex;background:#fff;border-top:1px solid #ddd;padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:100;display:flex;background:#fff;border-top:1px solid #ddd;padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;border-radius:0;background:none;padding:12px 0;font-size:15px}nav button.on{color:#1f3a5f;font-weight:700;border-top:3px solid #1f3a5f}
 .muted{color:#667;font-size:13px}.sec{font-weight:700;margin:14px 0 6px}
 dialog{border:0;border-radius:14px;max-width:340px}
@@ -48,6 +48,7 @@ input[type=date]{font:inherit;padding:6px}
 .slot.am{background:#fff1c9;color:#7a4b00}.slot.pm{background:#e3f0ff;color:#1f3a5f}.slot.wr{background:#e6f6ec;color:#1a6a3b}
 html{-webkit-text-size-adjust:100%}.task .txt{min-width:0}.si>span:last-child{min-width:0;overflow-wrap:anywhere}button,.si,nav button,.tag{touch-action:manipulation}
 @media (min-width:700px){
+ body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
  header{padding-left:max(28px,env(safe-area-inset-left));padding-right:max(28px,env(safe-area-inset-right));padding-bottom:14px}
  header h1{font-size:24px}header .sub{font-size:15px}.bar{height:9px}
  main{max-width:920px;margin:0 auto;padding:18px 22px}
@@ -67,8 +68,8 @@ html{-webkit-text-size-adjust:100%}.task .txt{min-width:0}.si>span:last-child{mi
 @media (min-width:1000px) and (orientation:landscape){main{max-width:1120px}.task .txt{font-size:19px}.si{font-size:19px}}
 @media (hover:none) and (pointer:coarse){.si:active{filter:brightness(.96)}}
 </style></head><body>
-<div id="wrap"><header><h1>แผนอ่านสอบ ผู้ช่วยผู้พิพากษา + อัยการผู้ช่วย</h1><div class="sub" id="hsub"></div><div class="bar"><i id="hbar"></i></div></header>
-<main id="main"></main></div>
+<header><h1>แผนอ่านสอบ ผู้ช่วยผู้พิพากษา + อัยการผู้ช่วย</h1><div class="sub" id="hsub"></div><div class="bar"><i id="hbar"></i></div></header>
+<main id="main"></main>
 <nav><button data-v="today" class="on">วันนี้</button><button data-v="all">ทั้งแผน</button><button data-v="set">ตั้งค่า</button><button data-v="game">🎮 เกม</button></nav>
 <dialog id="dlg"><div id="dlgb"></div></dialog>
 <script>
@@ -157,7 +158,7 @@ function view(v){SUPD=null;document.querySelectorAll('nav button').forEach(b=>b.
   <div class=day><b>ที่มาของ ★</b><p class=muted>ผช. = จำนวนปีที่ออกข้อสอบผู้ช่วยผู้พิพากษา (สถิติ Suthep 2541–2561 และ LawSiam 2541–2564) · อก. = จำนวนปีที่ออกข้อสอบอัยการผู้ช่วย (MUJI 2557–2565) · รายการ ๒ (เช้า) ท่องตัวบทเรื่องของวัน วันละเรื่อง ตรงกับเนื้อหาช่วงบ่ายเมื่อทำได้ · วันเสาร์ทวนรวมประจำสัปดาห์ · ช่วงท้ายทวน ★ รายเรื่อง</p></div>`}
   window._v=v}
 function boom(x,y){const e=['⭐','✨','🌟','🎉','💫'];for(let i=0;i<24;i++){const d=document.createElement('div');d.className='fx';d.textContent=e[i%5];d.style.left=x+'px';d.style.top=y+'px';document.body.appendChild(d);const a=Math.random()*6.28,r=80+Math.random()*120;requestAnimationFrame(()=>{d.style.transform=`translate(${Math.cos(a)*r}px,${Math.sin(a)*r}px) scale(1.4) rotate(${a*200}deg)`;d.style.opacity=0});setTimeout(()=>d.remove(),1000)}if(navigator.vibrate)navigator.vibrate(60)}
-function tg(id,ev){ev=ev||window.event;if(st.sub)delete st.sub[id];if(st.done[id])delete st.done[id];else{st.done[id]=todayISO();boom(ev&&ev.clientX||innerWidth/2,ev&&ev.clientY||innerHeight/2)}save();if(!paintTask(id)){const y=scEl().scrollTop;view(_v);restoreScroll(y)}else paintHead()}
+function tg(id,ev){ev=ev||window.event;if(st.sub)delete st.sub[id];if(st.done[id])delete st.done[id];else{st.done[id]=todayISO();boom(ev&&ev.clientX||innerWidth/2,ev&&ev.clientY||innerHeight/2)}save();if(!paintTask(id)){const y=scrollY;view(_v);restoreScroll(y)}else paintHead()}
 function dt(s){if(!s)return;const i=st.duty.indexOf(s);i<0?st.duty.push(s):st.duty.splice(i,1);save();view(_v)}
 function mv(id){const mvEnd=dateOf(st.tasks[id])>st.exam&&E2LAST?E2LAST:st.exam;const D=document.getElementById('dlg');document.getElementById('dlgb').innerHTML=`<b>ย้ายงานนี้ไป</b><p><button class=pri onclick="mvTo(${id},'${add(mvEnd,-3)}')">ท้ายแผน (${thd(add(mvEnd,-3))})</button></p><p>หรือวันที่ <input type=date id=md value="${add(todayISO(),1)}"> <button class=pri onclick="mvTo(${id},document.getElementById('md').value)">ย้าย</button></p><p><button onclick="document.getElementById('dlg').close()">ยกเลิก</button></p>`;D.showModal()}
 function mvTo(id,s){if(s){st.moved[id]=s;save()}document.getElementById('dlg').close();view(_v)}
@@ -265,7 +266,7 @@ function subOn(t,k){const r=st.sub&&st.sub[t.id];return r?!!r[k]:!!st.done[t.id]
 function subDoneDate(t,k){const r=st.sub&&st.sub[t.id];if(r&&r[k])return r[k];const d=st.done[t.id];return(!d||d==='ย้าย')?null:d}
 function showCarryItem(t,k,s){const d=subDoneDate(t,k);if(!d)return 1;if(d==='ย้าย')return 0;return d>=s}
 function taskOpenOn(t,s){const d=st.done[t.id];if(!d)return 1;if(d==='ย้าย')return 0;return d>=s}
-function scEl(){return document.getElementById('wrap')||document.scrollingElement||document.documentElement}function restoreScroll(y){const el=scEl();const go=function(){if(el)el.scrollTop=y;scrollTo(0,y);if(document.documentElement)document.documentElement.scrollTop=y;if(document.body)document.body.scrollTop=y};go();if(typeof requestAnimationFrame==='function')requestAnimationFrame(function(){go();requestAnimationFrame(go)});else setTimeout(go,0)}
+function restoreScroll(y){const go=function(){scrollTo(0,y);if(document.documentElement)document.documentElement.scrollTop=y;if(document.body)document.body.scrollTop=y};go();if(typeof requestAnimationFrame==='function')requestAnimationFrame(function(){go();requestAnimationFrame(go)});else setTimeout(go,0)}
 function paintHead(){const tot=st.tasks.length,dn=Object.keys(st.done).length,td=todayISO();const h=document.getElementById('hsub');if(h)h.textContent='เสร็จแล้ว '+dn+'/'+tot+' งาน · '+cdown(td);const b=document.getElementById('hbar');if(b)b.style.width=(100*dn/tot)+'%'}
 function paintTask(id){const t=st.tasks[id];if(!t)return 0;const all=subsOf(t).flatMap(g=>g.items),nd=all.filter(x=>subOn(t,x.k)).length,done=!!st.done[id];
   const sis=document.querySelectorAll('.si[data-id="'+id+'"]');
@@ -286,7 +287,7 @@ function subSet(id,k,v){if(!st.sub)st.sub={};const t=st.tasks[id];const all=subs
   if(!full&&st.done[id])delete st.done[id];return 0}
 function ts(id,k,ev){ev=ev||window.event;const t=st.tasks[id];if(!t)return;const on=subOn(t,k);const fin=subSet(id,k,on?0:todayISO());
   if(fin)boom(ev&&ev.clientX||innerWidth/2,ev&&ev.clientY||innerHeight/2);else if(!on&&navigator.vibrate)navigator.vibrate(20);
-  save();if(!paintSub(id,k)){const y=scEl().scrollTop;view(_v);restoreScroll(y)}}
+  save();if(!paintSub(id,k)){const y=scrollY;view(_v);restoreScroll(y)}}
 // ความคืบหน้าที่โค้ชบันทึกให้ (DATA.log_sub = {id งาน: [[ข้อความบางส่วนของข้อย่อย, วันที่]]}) ใส่ครั้งเดียว ผู้ใช้กดยกเลิกเองได้
 (function(){if(!st.sub)st.sub={};if(!st.lsa)st.lsa=[];let ch=0;
   for(const [id,L] of Object.entries(DATA.log_sub||{}))for(const [frag,d] of L){const key=id+'|'+frag;if(st.lsa.includes(key))continue;st.lsa.push(key);ch=1;
@@ -312,4 +313,5 @@ function carryGroups(s,withApp){const M={};const put=(d,lab,t,x)=>{(M[d]||(M[d]=
 function carryHTML(G){return G.map(g=>`<div class=cgrp><div class=cgh>📌 ${esc(g.lab)} <span class=cgc>เสร็จ ${g.L.filter(o=>subOn(o.t,o.x.k)).length}/${g.L.length}</span></div>`+g.L.map(o=>siHTML(o.t,o.x,1)).join('')+'</div>').join('')}
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>view(b.dataset.v));view('today');
+(function(){const n=document.querySelector('nav');if(!n||!window.visualViewport)return;const pin=function(){const vv=visualViewport,g=innerHeight-(vv.height+vv.offsetTop);n.style.bottom=(g>0?g:0)+'px'};visualViewport.addEventListener('resize',pin);visualViewport.addEventListener('scroll',pin);addEventListener('resize',pin);pin()})();
 </script></body></html>
