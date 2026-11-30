@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="สมุดตัวบท">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="สมุดเขียนตัวบทและข้อสอบเก่า เก็บในเครื่องนี้เท่านั้น">
+<title>สมุดจดตัวบท</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/Sarabun-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/Sarabun-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+<section id="view-list">
+  <header>
+    <div class="top">
+      <div>
+        <h1>สมุดจดตัวบท</h1>
+        <div class="sub">เขียนด้วยปากกาบนกระดาษเส้น · เก็บในเครื่องนี้เท่านั้น · แอปไม่มีตัวบทหรือข้อสอบ</div>
+      </div>
+    </div>
+  </header>
+  <main class="list-main scrollable">
+    <div class="create">
+      <h2>สร้างสมุดใหม่</h2>
+      <div class="lbl">ชื่อสมุด</div>
+      <input class="field" id="newName" type="text" maxlength="60" placeholder="เช่น วิอาญา หรือ ข้อสอบเก่า แพ่ง" autocomplete="off" autocorrect="off">
+      <div class="lbl" style="margin-top:10px">ประเภทสมุด</div>
+      <div class="types">
+        <div class="type on" id="typeStatute" data-type="statute" role="button">
+          <div class="mt"><span class="radio"></span> ตัวบท</div>
+          <div class="md">หน้าสำหรับเขียนตัวบทและองค์ประกอบ มีบรรทัดชื่อมาตรา เปิดชีท PDF คู่กันได้</div>
+        </div>
+        <div class="type" id="typeExam" data-type="exam" role="button">
+          <div class="mt"><span class="radio"></span> ข้อสอบเก่า</div>
+          <div class="md">สมุดเปล่าไว้เขียนคำตอบ พิมพ์ปี วิชา เลขข้อเอง แอปไม่มีข้อสอบหรือธง</div>
+        </div>
+      </div>
+      <button class="btn pri" id="btnCreate" type="button">สร้างสมุด</button>
+    </div>
+
+    <div class="sec-row">
+      <h2>สมุดของฉัน</h2>
+      <span class="muted">เก็บในเครื่องนี้ · ส่งออกเป็น PDF หรือภาพได้</span>
+    </div>
+    <div class="nbooks" id="nbooks"></div>
+    <p class="muted" style="text-align:center;margin-top:4px;line-height:1.5">แตะสมุดเพื่อเปิดเขียน · กด ⋯ เพื่อเปลี่ยนชื่อหรือลบ · ข้อมูลเก็บเฉพาะในเครื่องนี้</p>
+  </main>
+</section>
+
+<section id="view-write" hidden>
+  <header>
+    <div class="top">
+      <div style="display:flex;align-items:center;min-width:0">
+        <button class="back" id="btnBack" type="button" aria-label="กลับ">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+        <div style="min-width:0">
+          <h1 id="writeTitle">แพ่ง</h1>
+          <div class="sub" id="writeSub">สมุดตัวบท · ปากกาเขียน นิ้วเลื่อนหน้า</div>
+        </div>
+      </div>
+      <div class="meta">เก็บในเครื่องนี้</div>
+    </div>
+  </header>
+  <main>
+    <div class="write-wrap">
+      <div class="tools" id="tools">
+        <div class="group" id="colorGroup">
+          <span class="tb on" data-color="#1b2433" title="ดำ"><span class="dot black"></span></span>
+          <span class="tb" data-color="#1e4c9a" title="น้ำเงิน"><span class="dot blue"></span></span>
+          <span class="tb" data-color="#c62828" title="แดง"><span class="dot red"></span></span>
+        </div>
+        <div class="group" id="widthGroup">
+          <span class="tb on" data-width="0.5">๐.๕</span>
+          <span class="tb" data-width="0.7">๐.๗</span>
+        </div>
+        <div class="group" id="toolGroup">
+          <span class="tb on" data-tool="pen"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4 11.5-11.5z"/></svg> ปากกา</span>
+          <span class="tb" data-tool="highlighter"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h6l10-10a2 2 0 0 0 0-3l-3-3a2 2 0 0 0-3 0L4 14v6z"/><path d="M13 6l5 5"/></svg> ไฮไลต์</span>
+          <span class="tb" data-tool="eraser"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13L11 6 4.8 12.2a2 2 0 0 0 0 2.8l4.2 4.2a2 2 0 0 0 2.8 0L16 15"/><path d="M20 20H9"/></svg> ยางลบ</span>
+          <span class="tb" id="btnUndo"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l-4-4 4-4"/><path d="M5 10h9a6 6 0 0 1 0 12H8"/></svg> เลิกทำ</span>
+          <span class="tb" id="btnRedo"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l4 4-4 4"/><path d="M19 14H10a6 6 0 0 1 0-12h6"/></svg> ทำซ้ำ</span>
+        </div>
+        <div class="sp"></div>
+        <div class="group">
+          <span class="tb" id="btnHideSheet">ปิดชีท</span>
+          <span class="tb" id="btnHideInk">ปิดคำเขียน</span>
+        </div>
+        <button class="btn" id="btnImport" type="button" style="min-height:40px;font-size:14.5px;padding:6px 12px">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg> นำเข้า PDF
+        </button>
+        <button class="btn" id="btnExport" type="button" style="min-height:40px;font-size:14.5px;padding:6px 12px">ส่งออก</button>
+      </div>
+
+      <div class="split">
+        <div class="pdf-pane" id="pdfPane">
+          <div class="pdf-bar">
+            <span class="fn" id="pdfName">ยังไม่มีไฟล์ · นำเข้าชีทจากเครื่องตนเอง</span>
+            <button class="mini" id="pdfPrev" type="button">‹</button>
+            <input class="mini" id="pdfPage" type="text" inputmode="numeric" value="— / —" style="width:64px;text-align:center;font:inherit;font-weight:700;color:var(--navy)">
+            <button class="mini" id="pdfNext" type="button">›</button>
+            <button class="mini" id="pdfMinus" type="button">−</button>
+            <button class="mini" id="pdfFit" type="button">พอดีหน้า</button>
+            <button class="mini" id="pdfPlus" type="button">+</button>
+          </div>
+          <div class="pdf-stage scrollable" id="pdfStage">
+            <div class="pdf-empty" id="pdfEmpty">
+              <div class="ic"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M8 13h8M8 17h6"/></svg></div>
+              <p>นำเข้าไฟล์ PDF ของตนเอง</p>
+              <span>เปิดชีทหรือข้อที่ตนเองมีทางซ้าย แล้วเขียนบนกระดาษทางขวา แอปไม่มีตัวบท ข้อสอบ หรือธงให้</span>
+              <button class="btn pri" id="btnImport2" type="button" style="margin-top:14px;min-height:40px;font-size:15px">นำเข้า PDF</button>
+            </div>
+            <canvas id="pdfCanvas" hidden></canvas>
+            <div class="pdf-cover" id="pdfCover" hidden>
+              <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="margin-bottom:8px;opacity:.95"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+              <h3>ปิดชีทแล้ว</h3>
+              <p>เขียนจากความจำก่อน<br>แล้วค่อยเปิดเทียบ</p>
+              <button class="btn" id="btnShowSheet" type="button">เปิดชีท</button>
+            </div>
+          </div>
+        </div>
+        <div class="div" id="divider" title="ลากเพื่อปรับขนาด"><div class="grip"></div></div>
+        <div class="paper-pane">
+          <div class="sheet-head">
+            <div class="title">
+              <div class="hl" id="titleLbl">มาตรา</div>
+              <input class="hv" id="pageTitle" type="text" maxlength="80" placeholder="เช่น ป.พ.พ. ม.๔๒๐" autocomplete="off" autocorrect="off">
+            </div>
+            <div class="date">
+              <div class="hl">วันที่</div>
+              <input class="hv" id="pageDate" type="text" maxlength="40" placeholder="วัน เดือน ปี" autocomplete="off" autocorrect="off">
+            </div>
+          </div>
+          <div class="paper" id="paper">
+            <div class="paper-stack" id="paperStack">
+              <div class="paper-bg" id="paperBg"><div class="margin"></div></div>
+              <canvas id="inkCommitted"></canvas>
+              <canvas id="inkLive"></canvas>
+            </div>
+            <div class="paper-cover" id="inkCover" hidden></div>
+          </div>
+          <div class="pages" id="pages"></div>
+        </div>
+      </div>
+      <div class="hintbar" id="hintbar">ลากกั้นกลางเพื่อปรับขนาดชีท · ปัดนิ้วซ้ายขวาเพื่อเปลี่ยนหน้า · ปากกาเท่านั้นที่เขียนได้</div>
+    </div>
+  </main>
+</section>
+
+<input type="file" id="filePdf" accept="application/pdf,.pdf">
+
+<div class="menu-pop" id="exportMenu" hidden>
+  <button type="button" data-ex="page-png">หน้านี้เป็นภาพ</button>
+  <button type="button" data-ex="page-pdf">หน้านี้เป็น PDF</button>
+  <button type="button" data-ex="book-pdf">ทั้งสมุดเป็น PDF</button>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="dialog">
+    <h3 id="dlgTitle">เปลี่ยนชื่อสมุด</h3>
+    <input class="field" id="dlgInput" type="text" maxlength="60" autocomplete="off">
+    <p class="muted" id="dlgMsg" style="margin-top:8px;display:none"></p>
+    <div class="row">
+      <button class="btn" type="button" id="dlgCancel">ยกเลิก</button>
+      <button class="btn pri" type="button" id="dlgOk">ตกลง</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+</div>
+
+<script src="vendor/pdfjs/pdf.min.js"></script>
+<script src="db.js"></script>
+<script src="ink.js"></script>
+<script src="pdf-viewer.js"></script>
+<script src="export.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
