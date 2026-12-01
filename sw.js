@@ -3,9 +3,9 @@
    HTML/plan data: network-first, cache fallback (online users get plan updates).
    Cache name is versioned so a new deploy (changed sw.js) drops the old cache.
 */
-const VERSION = 'sp-v1-12011450';
+const VERSION = 'sp-v1-12011540';
 const CACHE = 'study-plan-' + VERSION;
-const CORE = ['./', './index.html', './icon.png', './manifest.webmanifest'];
+const CORE = ['./', './index.html', './icon.png', './manifest.webmanifest', './vendor/fflate.min.js', './vendor/qrcode.js'];
 
 function isNotebook(url) {
   try {
