@@ -123,6 +123,76 @@
     "ล้มละลายและภาษีอากร": "g-bank",
   };
 
+  const VOCAB_HREF = "../";
+  const VOCAB_COUNT = 314;
+  const PUB_IDS = ["const", "thammanun", "ago", "admin1", "admin2", "tort"];
+  const SPECIAL_COURT_IDS = ["youth", "consumer"];
+  const LABOR_IDS = ["labor", "labor_rel", "labor_court"];
+  const IP_IDS = ["ip_court", "carriage", "multimodal", "copyright", "trademark", "patent", "conflict"];
+  const BANK_IDS = ["bankruptcy", "bankruptcy_court", "revenue"];
+  const SPECIAL_IDS = ["evidence", "khwaeng"].concat(PUB_IDS, SPECIAL_COURT_IDS, LABOR_IDS, IP_IDS, BANK_IDS);
+  const SHORT_LABEL = {
+    youth: "ศาลเยาวชนและครอบครัว",
+    consumer: "วิธีพิจารณาคดีผู้บริโภค",
+    labor: "คุ้มครองแรงงาน",
+    labor_rel: "แรงงานสัมพันธ์",
+    labor_court: "ศาลแรงงาน",
+    ip_court: "ศาลทรัพย์สินทางปัญญา",
+    carriage: "รับขนของทางทะเล",
+    multimodal: "ขนส่งต่อเนื่องหลายรูปแบบ",
+    copyright: "ลิขสิทธิ์",
+    trademark: "เครื่องหมายการค้า",
+    patent: "สิทธิบัตร",
+    conflict: "ขัดกันแห่งกฎหมาย",
+    bankruptcy: "ล้มละลาย",
+    bankruptcy_court: "ศาลล้มละลาย",
+    revenue: "ประมวลรัษฎากร",
+    evidence: "พยานหลักฐาน",
+    khwaeng: "วิ.แขวง",
+    const: "รัฐธรรมนูญ ๒๕๖๐",
+    thammanun: "พระธรรมนูญศาลยุติธรรม",
+    ago: "องค์กรอัยการ",
+    admin1: "จัดตั้งศาลปกครอง",
+    admin2: "วิธีปฏิบัติราชการทางปกครอง",
+    tort: "ละเมิดของเจ้าหน้าที่",
+  };
+  const TILE_ICONS = {
+    civil: '<svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M12 5c-2.2-1.3-5.5-1.3-8.5 0v14c3-1.3 6.3-1.3 8.5 0"/><path d="M12 5c2.2-1.3 5.5-1.3 8.5 0v14c-3-1.3-6.3-1.3-8.5 0"/></svg>',
+    "proc-c": '<svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg>',
+    crime: '<svg viewBox="0 0 24 24"><path d="M12 3.8v13"/><path d="M6.5 17.8h11"/><path d="M8 4.6h8"/><path d="M6 8.2l-3 6.4h6L6 8.2z"/><path d="M18 8.2l-3 6.4h6L18 8.2z"/><path d="M6 8.2h12"/></svg>',
+    "proc-cr": '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5v5l3.2 1.8"/></svg>',
+    special: '<svg viewBox="0 0 24 24"><path d="M12 3l2.2 6.5H21l-5.4 4 2.1 6.5L12 16.8 6.3 20l2.1-6.5L3 9.5h6.8z"/></svg>',
+    vocab: '<svg viewBox="0 0 24 24"><path d="M4 6.5c2.4-1.2 5.2-1.2 7.6 0v12c-2.4-1.2-5.2-1.2-7.6 0V6.5z"/><path d="M20 6.5c-2.4-1.2-5.2-1.2-7.6 0v12c2.4-1.2 5.2-1.2 7.6 0V6.5z"/><path d="M12 6.5v12"/></svg>',
+  };
+  const TOPIC_SECTIONS = [
+    { title: "บรรพ ๑ · ทั่วไป", grid: "c1", pairs: [["ppp_person","b1"],["ppp_juract","b1b"],["ppp_prescript","b1c"]] },
+    { title: "บรรพ ๒ · หนี้", grid: "c1", pairs: [["ppp_oblig","b2"],["ppp_contract","b2b"],["ppp_gestio","b2c"],["ppp_tort","b2d"]] },
+    { title: "บรรพ ๔–๖ · ทรัพย์ ครอบครัว มรดก", grid: "c1", pairs: [["ppp_property","b4"],["ppp_family","b4b"],["ppp_succession","b4c"]] },
+    { title: "บรรพ ๓ · เอกเทศสัญญา", grid: "c5 topics-b3", span: "span3", pairs: [
+      ["ppp_sale","b3"],["ppp_hire","b3b"],["ppp_hirework","b3c"],["ppp_carriage","b3d"],["ppp_loan","b3"],
+      ["ppp_surety","b3b"],["ppp_warehouse","b3c"],["ppp_agency","b3d"],["ppp_compromise","b3e"],
+      ["ppp_gambling","b3"],["ppp_account","b3b"],["ppp_insurance","b3c"],["ppp_bills","b3d"],
+      ["ppp_partnership","b3e"],["ppp_assoc","b3"],
+    ]},
+  ];
+  const SPECIAL_SECTIONS = [
+    { title: "พยาน", grid: "c1", pairs: [["evidence","sp-ev"]] },
+    { title: "วิ.แขวง", grid: "c1", pairs: [["khwaeng","sp-kh"]] },
+    { title: "มหาชน / องค์กร", grid: "c2", pairs: [
+      ["const","sp-pub"],["thammanun","sp-pub2"],["ago","sp-pub"],
+      ["admin1","sp-pub2"],["admin2","sp-pub"],["tort","sp-pub2"],
+    ]},
+    { title: "ศาลชำนัญพิเศษ", grid: "c2", pairs: [["youth","sp-youth"],["consumer","sp-cons"]] },
+    { title: "แรงงาน", grid: "c3", span: "span2", pairs: [["labor","sp-lab"],["labor_rel","sp-lab2"],["labor_court","sp-lab3"]] },
+    { title: "ทรัพย์สินทางปัญญาและการค้าระหว่างประเทศ", grid: "ip-grid", span: "span2", pairs: [
+      ["ip_court","sp-ip"],["carriage","sp-ip2"],["multimodal","sp-ip3"],
+      ["copyright","sp-ip4"],["trademark","sp-ip5"],["patent","sp-ip6"],["conflict","sp-ip7"],
+    ]},
+    { title: "ล้มละลายและภาษีอากร", grid: "bank-grid", span: "span2", pairs: [
+      ["bankruptcy","sp-bank"],["bankruptcy_court","sp-bank2"],["revenue","sp-rev"],
+    ]},
+  ];
+
   function planEntry(bookId) {
     return (planArts && planArts.books && planArts.books[bookId]) || null;
   }
@@ -198,53 +268,166 @@
   }
 
   /* ---------- shelf ---------- */
-  function renderShelf() {
-    const groups = catalog.groups;
-    const byId = Object.fromEntries(catalog.books.map((b) => [b.id, b]));
-    const html = groups
-      .map((g) => {
-        const cards = g.books
-          .map((id) => {
-            const b = byId[id];
-            if (!b) return "";
-            const gc = GROUP_CLASS[g.title] || GROUP_CLASS[g.id] || "";
-            const tint = b.tint != null && b.tint !== "" ? " tint-" + b.tint : "";
-            const pc = planCount(b.id);
-            const planTag = pc ? `<span class="tag plan">★ ${escapeHtml(toThai(pc))}</span>` : "";
-            const kind = b.topicOf === "ppp" ? "แยกเรื่อง" : b.compiled ? "รวมเล่ม" : "ตัวบท";
-            return `<button type="button" class="nbk ${escapeAttr(b.spine)} ${gc}${tint}" data-book="${escapeAttr(b.id)}" aria-label="${escapeAttr(b.short)}">
-              <div class="spine"></div>
-              <div class="body">
-                <div class="nt">${escapeHtml(b.short)}</div>
-                <div class="ns">${escapeHtml(b.subtitle || b.title)}</div>
-                <div class="foot">
-                  <span class="tag navy">${kind}</span>
-                  ${planTag}
-                  <span class="muted">${escapeHtml(b.edition || "")}</span>
-                </div>
-              </div>
-            </button>`;
-          })
-          .join("");
-        const n = toThai(g.books.length);
-        return `<div class="sec-row"><h2>${escapeHtml(g.title)}</h2><span class="muted">${n} เล่ม</span></div>
-                <div class="nbooks">${cards}</div>`;
-      })
-      .join("");
+  function bookById(id) {
+    return catalog.books.find((b) => b.id === id) || null;
+  }
+  function badgeStars(n) {
+    if (!n) return "";
+    return `<span class="badge star">★ ${escapeHtml(toThai(n))}</span>`;
+  }
+  function badgeText(label) {
+    return `<span class="badge">${escapeHtml(label)}</span>`;
+  }
+  function setShelfChrome(opts) {
+    const back = $("shelfBack");
+    const counts = $("shelfCounts");
+    const status = $("shelfStatus");
+    $("shelfTitle").textContent = opts.title;
+    $("shelfSub").textContent = opts.sub;
+    if (opts.back) {
+      back.hidden = false;
+    } else {
+      back.hidden = true;
+    }
+    if (opts.counts) {
+      counts.hidden = false;
+      counts.textContent = opts.counts;
+      status.hidden = true;
+    } else {
+      counts.hidden = true;
+      status.hidden = false;
+    }
+    document.title = opts.docTitle || opts.title;
+    viewShelf.classList.toggle("home-fit", opts.home);
+    document.body.classList.toggle("g-civil", opts.kind === "civil");
+    document.body.classList.toggle("g-special", opts.kind === "special");
+  }
+  function renderHome() {
+    setShelfChrome({
+      title: "ตัวบทกฎหมาย",
+      sub: "สี่มุมเมือง · กม.พิเศษ · ศัพท์อังกฤษ",
+      home: true,
+      kind: "home",
+    });
+    const sPpp = planCount("ppp");
+    const sPvp = planCount("pvp");
+    const sPao = planCount("pao");
+    const sPva = planCount("pva");
+    const sSp = SPECIAL_IDS.reduce((n, id) => n + planCount(id), 0);
+    const tiles = [
+      { kind: "civil", icon: "civil", name: "แพ่ง", code: "ป.พ.พ.", blurb: "ทั้งฉบับ + ๒๕ เรื่องย่อย", meta: badgeText(toThai(25) + " เรื่อง") + badgeStars(sPpp), go: "/m/civil" },
+      { kind: "proc-c", icon: "proc-c", name: "วิแพ่ง", code: "ป.วิ.พ.", blurb: "วิธีพิจารณาความแพ่ง", meta: badgeStars(sPvp), go: "/pvp" },
+      { kind: "crime", icon: "crime", name: "อาญา", code: "ป.อ.", blurb: "ประมวลกฎหมายอาญา", meta: badgeStars(sPao), go: "/pao" },
+      { kind: "proc-cr", icon: "proc-cr", name: "วิอาญา", code: "ป.วิ.อ.", blurb: "วิธีพิจารณาความอาญา", meta: badgeStars(sPva), go: "/pva" },
+      { kind: "special", icon: "special", name: "กม.พิเศษ", code: "", blurb: "พยาน · มหาชน · วิ.แขวง · ชำนัญพิเศษ", meta: badgeText(toThai(SPECIAL_IDS.length) + " เล่ม") + badgeStars(sSp), go: "/m/special" },
+      { kind: "vocab", icon: "vocab", name: "ศัพท์อังกฤษ", code: "EN", blurb: "คำศัพท์กฎหมายจากแผนสอบ", meta: badgeText(toThai(VOCAB_COUNT) + " คำ"), href: VOCAB_HREF },
+    ];
     shelfMain.innerHTML =
-      html +
-      `<p class="muted" style="text-align:center;margin-top:4px;line-height:1.5">${escapeHtml(catalog.sourceNote || "")}</p>`;
-    shelfMain.querySelectorAll(".nbk").forEach((el) => {
+      '<div class="tiles">' +
+      tiles
+        .map((t) => {
+          const code = t.code ? `<div class="code">${escapeHtml(t.code)}</div>` : "";
+          const inner = `<div class="icon">${TILE_ICONS[t.icon]}</div>
+            <div class="name">${escapeHtml(t.name)}</div>
+            ${code}
+            <div class="blurb">${escapeHtml(t.blurb)}</div>
+            <div class="meta">${t.meta}</div>`;
+          if (t.href) {
+            return `<a class="tile ${t.kind}" href="${escapeAttr(t.href)}" aria-label="${escapeAttr(t.name)}">${inner}</a>`;
+          }
+          return `<button type="button" class="tile ${t.kind}" data-go="${escapeAttr(t.go)}" aria-label="${escapeAttr(t.name)}">${inner}</button>`;
+        })
+        .join("") +
+      "</div>";
+    shelfMain.querySelectorAll("[data-go]").forEach((el) => {
+      el.addEventListener("click", () => navigate(el.dataset.go));
+    });
+  }
+  function menuChip(id, cls) {
+    const b = bookById(id);
+    if (!b) return "";
+    const pc = planCount(id);
+    const name = SHORT_LABEL[id] || b.short;
+    const line = b.topicOf === "ppp" ? b.rangeLabel || "" : "";
+    const star = pc ? `<div class="star">★ ${escapeHtml(toThai(pc))} ในแผน</div>` : "";
+    const sub = line ? `<div class="s">${escapeHtml(line)}</div>` : "";
+    return `<button type="button" class="chip ${cls}" data-book="${escapeAttr(id)}" aria-label="${escapeAttr(name)}">
+      <div class="n">${escapeHtml(name)}</div>${sub}${star}
+    </button>`;
+  }
+  function bindMenuBooks() {
+    shelfMain.querySelectorAll("[data-book]").forEach((el) => {
       el.addEventListener("click", () => navigate("/" + el.dataset.book));
     });
+  }
+  function renderCivilMenu() {
+    const ppp = bookById("ppp") || { short: "ป.พ.พ." };
+    const stars = planCount("ppp");
+    setShelfChrome({
+      title: "แพ่ง",
+      sub: "ป.พ.พ. ทั้งฉบับ และเรื่องย่อยตามบรรพ",
+      counts: "ทั้งฉบับ + ๒๕ เรื่อง · ★ " + toThai(stars) + " ในแผน",
+      back: true,
+      home: false,
+      kind: "civil",
+      docTitle: "แพ่ง — ตัวบทกฎหมาย",
+    });
+    const secs = TOPIC_SECTIONS.map((sec) => {
+      const chips = sec.pairs.map(([id, cls]) => menuChip(id, cls)).join("");
+      const wrap = "sec" + (sec.span ? " " + sec.span : "");
+      return `<div class="${wrap}"><h2>${escapeHtml(sec.title)}</h2><div class="grid ${sec.grid}">${chips}</div></div>`;
+    }).join("");
+    shelfMain.innerHTML = `<div class="sub-scroll">
+      <button type="button" class="hero ppp" data-book="ppp" aria-label="ป.พ.พ. ทั้งฉบับ">
+        <div class="k">ประมวลกฎหมายแพ่งและพาณิชย์</div>
+        <div class="n">ป.พ.พ. ทั้งฉบับ</div>
+        <div class="m">ตัวบทเต็ม · ★ ${escapeHtml(toThai(stars))} ในแผน</div>
+      </button>
+      <div class="civil-wrap">${secs}</div>
+    </div>`;
+    bindMenuBooks();
+  }
+  function renderSpecialMenu() {
+    const stars = SPECIAL_IDS.reduce((n, id) => n + planCount(id), 0);
+    setShelfChrome({
+      title: "กม.พิเศษ",
+      sub: "พยาน · มหาชน/องค์กร · วิ.แขวง · ชำนัญพิเศษ · แรงงาน · ทรัพย์สินทางปัญญา · ล้มละลายและภาษี",
+      counts: toThai(SPECIAL_IDS.length) + " เล่ม · ★ " + toThai(stars) + " ในแผน",
+      back: true,
+      home: false,
+      kind: "special",
+      docTitle: "กม.พิเศษ — ตัวบทกฎหมาย",
+    });
+    const areas = SPECIAL_SECTIONS.map((sec) => {
+      const chips = sec.pairs.map(([id, cls]) => menuChip(id, cls)).join("");
+      const wrap = "sec" + (sec.span ? " " + sec.span : "");
+      return `<div class="${wrap}"><h2>${escapeHtml(sec.title)}</h2><div class="grid ${sec.grid}">${chips}</div></div>`;
+    }).join("");
+    shelfMain.innerHTML = `<div class="sub-scroll"><div class="areas">${areas}</div></div>`;
+    bindMenuBooks();
+  }
+  function renderShelf(menu) {
+    if (menu === "civil") renderCivilMenu();
+    else if (menu === "special") renderSpecialMenu();
+    else renderHome();
+  }
+  function readerBackPath(book) {
+    if (!book) return "/";
+    if (book.id === "ppp" || book.topicOf === "ppp") return "/m/civil";
+    if (SPECIAL_IDS.indexOf(book.id) !== -1) return "/m/special";
+    return "/";
   }
 
   /* ---------- routing ---------- */
   function parseHash() {
     const raw = (location.hash || "#/").replace(/^#/, "");
     const parts = raw.split("/").filter(Boolean);
-    // / , /pao , /pao/264 , /evidence/pva/226
+    // / , /m/civil , /m/special , /pao , /pao/264 , /evidence/pva/226
     if (!parts.length) return { view: "shelf" };
+    if (parts[0] === "m") {
+      const menu = parts[1] === "civil" || parts[1] === "special" ? parts[1] : "";
+      return { view: "menu", menu: menu || "home" };
+    }
     const id = parts[0];
     if (id === "evidence" && parts[1] && parts[2]) {
       return { view: "reader", id, code: parts[1], art: parts[2] };
@@ -277,7 +460,11 @@
   async function applyRoute() {
     const r = parseHash();
     if (r.view === "shelf") {
-      showShelf();
+      showShelf("home");
+      return;
+    }
+    if (r.view === "menu") {
+      showShelf(r.menu || "home");
       return;
     }
     try {
@@ -285,17 +472,17 @@
       showReader(book, r);
     } catch (e) {
       toast(e.message || "เปิดเล่มไม่สำเร็จ");
-      showShelf();
+      showShelf("home");
     }
   }
 
-  function showShelf() {
+  function showShelf(menu) {
     current = null;
     hideArtOffer();
     viewReader.hidden = true;
     viewShelf.hidden = false;
     document.body.classList.remove("ls");
-    document.title = "ตัวบทกฎหมาย";
+    renderShelf(menu || "home");
   }
 
   /* ---------- reader ---------- */
@@ -1087,7 +1274,8 @@
   }
 
   /* ---------- events ---------- */
-  $("btnBack").addEventListener("click", () => navigate("/"));
+  $("btnBack").addEventListener("click", () => navigate(readerBackPath(current && current.book)));
+  $("shelfBack").addEventListener("click", () => navigate("/"));
   $("btnGoto").addEventListener("click", doGoto);
   $("gotoInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") {

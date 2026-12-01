@@ -22,14 +22,21 @@
 <body>
 <div id="app">
 
-<section id="view-shelf">
+<section id="view-shelf" class="home-fit">
   <header>
     <div class="top">
-      <div>
-        <h1>ตัวบทกฎหมาย</h1>
-        <div class="sub">แยกเป็นเล่มตามกฎหมาย · เปิดได้แม้ไม่มีเน็ตหลังเปิดครั้งแรก</div>
+      <div class="hd-left">
+        <button type="button" class="back" id="shelfBack" hidden aria-label="กลับชั้นหนังสือ">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+          ชั้นหนังสือ
+        </button>
+        <div>
+          <h1 id="shelfTitle">ตัวบทกฎหมาย</h1>
+          <div class="sub" id="shelfSub">สี่มุมเมือง · กม.พิเศษ · ศัพท์อังกฤษ</div>
+        </div>
       </div>
       <span class="pill" id="shelfStatus">กำลังเตรียม</span>
+      <span class="counts" id="shelfCounts" hidden></span>
     </div>
   </header>
   <main class="list-main scrollable" id="shelfMain"></main>
