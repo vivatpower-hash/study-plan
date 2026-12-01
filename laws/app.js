@@ -317,14 +317,27 @@
     parts.push(`<div class="agency">สำนักงานคณะกรรมการกฤษฎีกา</div>`);
     parts.push(`<div class="ltitle">${escapeHtml(book.title)}</div>`);
     if (book.edition) parts.push(`<div class="led">${escapeHtml(book.edition)}</div>`);
+    if (book.pendingNotice) {
+      parts.push(
+        `<div class="pending-banner">${escapeHtml(book.pendingNotice)} <button type="button" class="pending-jump" data-jump="pending-amd11">ดูข้อความพระราชบัญญัติแก้ไข</button></div>`
+      );
+    }
     if (book.compiled && book.codes) {
       parts.push(
         `<div class="led">รวมเฉพาะตอนพยานหลักฐานจากทั้งสองประมวล · ตัวบทชุดเดียวกันยังอยู่ในเล่มเต็ม</div>`
       );
     }
     let lastCode = null;
+    let inPending = false;
     for (const b of book.blocks) {
       if (b.type === "title") continue;
+      if (b.pending && !inPending) {
+        parts.push(`<div class="pending-region">`);
+        inPending = true;
+      } else if (!b.pending && inPending) {
+        parts.push(`</div>`);
+        inPending = false;
+      }
       if (book.compiled && b.code && b.code !== lastCode && (b.type === "heading" || b.type === "article")) {
         const codeMeta = (book.codes || []).find((c) => c.id === b.code);
         parts.push(
@@ -335,7 +348,10 @@
       if (b.type === "heading") {
         const cls = b.level === "pak" || b.level === "lak" || b.level === "trans" || b.level === "code" ? "chap" : "chap sub";
         const label = [b.label, b.title].filter(Boolean).join(" ");
-        parts.push(`<div class="${cls}" id="${escapeAttr(b.id)}">${escapeHtml(label)}</div>`);
+        const flag = b.pendingFlag
+          ? `<div class="pending-flag">${escapeHtml(b.pendingFlag)} <button type="button" class="pending-jump" data-jump="pending-amd11">ดูพระราชบัญญัติแก้ไข</button></div>`
+          : "";
+        parts.push(`<div class="${cls}" id="${escapeAttr(b.id)}">${escapeHtml(label)}${flag}</div>`);
       } else if (b.type === "article") {
         const paras = (b.paras || [])
           .map((p, i) => {
@@ -347,13 +363,25 @@
             return `<p${ind ? ' class="ind"' : ""}>${escapeHtml(t)}</p>`;
           })
           .join("");
-        parts.push(`<div class="artblock" id="${escapeAttr(b.id)}" data-art="${escapeAttr(b.id)}">${paras}</div>`);
+        const flag = b.pendingFlag
+          ? `<div class="pending-flag">${escapeHtml(b.pendingFlag)} <button type="button" class="pending-jump" data-jump="pending-amd11">ดูพระราชบัญญัติแก้ไข</button></div>`
+          : "";
+        parts.push(`<div class="artblock" id="${escapeAttr(b.id)}" data-art="${escapeAttr(b.id)}">${flag}${paras}</div>`);
       } else if (b.type === "preamble" || b.type === "note") {
         const paras = (b.paras || []).map((p) => `<p>${escapeHtml(typeof p === "string" ? p : p.t)}</p>`).join("");
         parts.push(`<div class="artblock" id="${escapeAttr(b.id)}"><p><span class="h">${escapeHtml(b.label || "")}</span></p>${paras}</div>`);
       }
     }
+    if (inPending) parts.push(`</div>`);
     page.innerHTML = parts.join("");
+    page.querySelectorAll(".pending-jump").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const t = page.querySelector("#" + CSS.escape(btn.dataset.jump || "pending-amd11"));
+        if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
     page.querySelectorAll(".artblock[data-art]").forEach((el) => {
       el.addEventListener("click", () => {
         const art = blockById(book, el.dataset.art);
