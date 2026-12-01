@@ -70,6 +70,14 @@
           <input id="searchInput" type="search" enterkeyhint="search" placeholder="ค้นข้อความในเล่ม" autocomplete="off" autocorrect="off" spellcheck="false">
         </div>
         <div class="sp"></div>
+        <div class="group" id="zoomGroup">
+          <button type="button" class="tb" id="btnZoomOut" aria-label="ย่อตัวบท">A−</button>
+          <span class="tb zoom-pct" id="zoomLabel" aria-live="polite">100%</span>
+          <button type="button" class="tb" id="btnZoomIn" aria-label="ขยายตัวบท">A+</button>
+        </div>
+        <div class="group" id="wideGroup">
+          <button type="button" class="tb" id="btnWide" aria-pressed="false" aria-label="เต็มความกว้าง — ซ่อนสารบัญ" title="เต็มความกว้าง">กว้าง</button>
+        </div>
         <div class="group" id="themeGroup">
           <button type="button" class="tb on" data-theme="light">กลางวัน</button>
           <button type="button" class="tb" data-theme="sepia">อุ่น</button>
