@@ -2,7 +2,7 @@
    Scope: /study-plan/laws/  — does not handle the plan or notebook apps.
    Network-first for same-origin GET, cache fallback for offline.
 */
-const VERSION = "laws-v1-12012230";
+const VERSION = "laws-v1-12012250";
 const CACHE = 'laws-app-' + VERSION;
 const CORE = [
   "./",
@@ -27,6 +27,31 @@ const CORE = [
   "./data/books/pva.json",
   "./data/books/khwaeng.json",
   "./data/books/ppp.json",
+  "./data/books/ppp_account.json",
+  "./data/books/ppp_agency.json",
+  "./data/books/ppp_assoc.json",
+  "./data/books/ppp_bills.json",
+  "./data/books/ppp_carriage.json",
+  "./data/books/ppp_compromise.json",
+  "./data/books/ppp_contract.json",
+  "./data/books/ppp_family.json",
+  "./data/books/ppp_gambling.json",
+  "./data/books/ppp_gestio.json",
+  "./data/books/ppp_hire.json",
+  "./data/books/ppp_hirework.json",
+  "./data/books/ppp_insurance.json",
+  "./data/books/ppp_juract.json",
+  "./data/books/ppp_loan.json",
+  "./data/books/ppp_oblig.json",
+  "./data/books/ppp_partnership.json",
+  "./data/books/ppp_person.json",
+  "./data/books/ppp_prescript.json",
+  "./data/books/ppp_property.json",
+  "./data/books/ppp_sale.json",
+  "./data/books/ppp_succession.json",
+  "./data/books/ppp_surety.json",
+  "./data/books/ppp_tort.json",
+  "./data/books/ppp_warehouse.json",
   "./data/books/pvp.json",
   "./data/books/evidence.json",
   "./data/books/const.json",

@@ -114,6 +114,7 @@
   const GROUP_CLASS = {
     "อาญา": "g-crime",
     "แพ่ง": "g-civil",
+    "แพ่งแยกเรื่อง": "g-civil",
     "พยานหลักฐาน": "g-evidence",
     "กฎหมายมหาชน": "g-public",
     "ศาลชำนัญพิเศษ": "g-special",
@@ -207,15 +208,17 @@
             const b = byId[id];
             if (!b) return "";
             const gc = GROUP_CLASS[g.title] || GROUP_CLASS[g.id] || "";
+            const tint = b.tint != null && b.tint !== "" ? " tint-" + b.tint : "";
             const pc = planCount(b.id);
             const planTag = pc ? `<span class="tag plan">★ ${escapeHtml(toThai(pc))}</span>` : "";
-            return `<button type="button" class="nbk ${escapeAttr(b.spine)} ${gc}" data-book="${escapeAttr(b.id)}" aria-label="${escapeAttr(b.short)}">
+            const kind = b.topicOf === "ppp" ? "แยกเรื่อง" : b.compiled ? "รวมเล่ม" : "ตัวบท";
+            return `<button type="button" class="nbk ${escapeAttr(b.spine)} ${gc}${tint}" data-book="${escapeAttr(b.id)}" aria-label="${escapeAttr(b.short)}">
               <div class="spine"></div>
               <div class="body">
                 <div class="nt">${escapeHtml(b.short)}</div>
                 <div class="ns">${escapeHtml(b.subtitle || b.title)}</div>
                 <div class="foot">
-                  <span class="tag navy">${b.compiled ? "รวมเล่ม" : "ตัวบท"}</span>
+                  <span class="tag navy">${kind}</span>
                   ${planTag}
                   <span class="muted">${escapeHtml(b.edition || "")}</span>
                 </div>
@@ -288,6 +291,7 @@
 
   function showShelf() {
     current = null;
+    hideArtOffer();
     viewReader.hidden = true;
     viewShelf.hidden = false;
     document.body.classList.remove("ls");
@@ -301,7 +305,10 @@
     viewReader.hidden = false;
     document.body.classList.add("ls");
     $("rdShort").textContent = book.short;
-    $("rdSub").textContent = book.title + (book.edition ? " · " + book.edition : "");
+    $("rdSub").textContent =
+      book.topicOf === "ppp"
+        ? "ป.พ.พ. " + (book.rangeLabel || "") + (book.edition ? " · " + book.edition : "")
+        : book.title + (book.edition ? " · " + book.edition : "");
     document.title = book.short + " — ตัวบทกฎหมาย";
 
     const compiled = !!book.compiled;
@@ -408,6 +415,12 @@
     parts.push(`<div class="agency">สำนักงานคณะกรรมการกฤษฎีกา</div>`);
     parts.push(`<div class="ltitle">${escapeHtml(book.title)}</div>`);
     if (book.edition) parts.push(`<div class="led">${escapeHtml(book.edition)}</div>`);
+    if (book.topicOf === "ppp") {
+      parts.push(
+        `<div class="topic-banner">แยกจาก ป.พ.พ. · ${escapeHtml(book.rangeLabel || "")}` +
+          `<button type="button" class="topic-open-full" data-open-full="ppp">เปิดฉบับเต็ม</button></div>`
+      );
+    }
     if (book.pendingNotice) {
       parts.push(
         `<div class="pending-banner">${escapeHtml(book.pendingNotice)} <button type="button" class="pending-jump" data-jump="pending-amd11">ดูข้อความพระราชบัญญัติแก้ไข</button></div>`
@@ -468,6 +481,12 @@
     }
     if (inPending) parts.push(`</div>`);
     page.innerHTML = parts.join("");
+    page.querySelectorAll(".topic-open-full").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const art = activeArt && activeArt.key ? activeArt : null;
+        navigate(art ? "/ppp/" + art.key : "/ppp");
+      });
+    });
     page.querySelectorAll(".pending-jump").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.preventDefault();
@@ -824,6 +843,64 @@
   }
 
   /* ---------- goto / search ---------- */
+  const SUFFIX_ORDER = ["ทวิ", "ตรี", "จัตวา", "เบญจ", "สัตต", "อัฏฐ", "นว", "ทศ"];
+  function keyTuple(k) {
+    const n = normalizeKey(k);
+    const m = n.match(new RegExp("^([0-9]+)(?:/([0-9]+))?(" + SUFFIX_ORDER.join("|") + ")?$"));
+    if (!m) return [1e9, 0, 99];
+    const suf = m[3] || "";
+    return [Number(m[1]), Number(m[2] || 0), suf ? SUFFIX_ORDER.indexOf(suf) + 1 : 0];
+  }
+  function keyCmp(a, b) {
+    const A = keyTuple(a), B = keyTuple(b);
+    for (let i = 0; i < 3; i++) if (A[i] !== B[i]) return A[i] - B[i];
+    return 0;
+  }
+  function keyInRanges(k, ranges) {
+    return (ranges || []).some((r) => keyCmp(r[0], k) <= 0 && keyCmp(k, r[1]) <= 0);
+  }
+  function pppTopicHits(key, exceptId) {
+    const list = (catalog && catalog.pppTopics && catalog.pppTopics.books) || [];
+    return list.filter((t) => t.id !== exceptId && keyInRanges(key, t.ranges));
+  }
+  function hideArtOffer() {
+    const el = $("artOffer");
+    if (el) el.hidden = true;
+  }
+  function showArtOffer(raw, key, hits) {
+    const el = $("artOffer");
+    if (!el) {
+      toast("มาตรานี้อยู่ในเล่มอื่นของ ป.พ.พ.");
+      return;
+    }
+    $("artOfferTitle").textContent = "ไม่พบมาตรา " + (toThai(key) || raw) + " ในเล่มนี้";
+    $("artOfferBody").textContent = "มาตรานี้อยู่ใน ป.พ.พ. — เปิดในเล่มที่ตรงเรื่อง หรือในฉบับเต็ม";
+    const actions = $("artOfferActions");
+    actions.innerHTML = "";
+    const add = (label, path, primary) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = primary ? "btn pri" : "btn";
+      b.textContent = label;
+      b.addEventListener("click", () => {
+        hideArtOffer();
+        navigate(path);
+      });
+      actions.appendChild(b);
+    };
+    hits.forEach((t) => {
+      add("เปิดใน " + t.short + (t.rangeLabel ? " (" + t.rangeLabel + ")" : ""), "/" + t.id + "/" + key, true);
+    });
+    add("เปิดใน ป.พ.พ. ทั้งฉบับ", "/ppp/" + key, hits.length === 0);
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "btn";
+    cancel.textContent = "ยกเลิก";
+    cancel.addEventListener("click", hideArtOffer);
+    actions.appendChild(cancel);
+    el.hidden = false;
+  }
+
   function doGoto() {
     if (!current) return;
     const raw = $("gotoInput").value;
@@ -860,6 +937,19 @@
     }
     const art = findArticle(book, raw);
     if (!art) {
+      if (book.topicOf === "ppp") {
+        const key = normalizeKey(raw);
+        const hits = key ? pppTopicHits(key, book.id) : [];
+        if (key && (hits.length || keyInRanges(key, book.ranges))) {
+          /* keyInRanges on current would mean data mismatch; still offer full */
+        }
+        if (key && hits.length) {
+          showArtOffer(raw.trim(), key, hits);
+          return;
+        }
+        toast("ไม่พบมาตรา " + raw.trim() + " ใน ป.พ.พ.");
+        return;
+      }
       toast("ไม่พบมาตรา " + raw.trim() + " ในเล่มนี้ (ถ้ามีทวิ/ตรี พิมพ์ต่อท้าย เช่น 127ทวิ)");
       return;
     }
@@ -1035,6 +1125,12 @@
   $("btnZoomOut").addEventListener("click", () => stepZoom(-1));
   $("btnZoomIn").addEventListener("click", () => stepZoom(1));
   $("btnWide").addEventListener("click", () => applyWide(!readerWide));
+  const artOffer = $("artOffer");
+  if (artOffer) {
+    artOffer.addEventListener("click", (e) => {
+      if (e.target === artOffer) hideArtOffer();
+    });
+  }
   bindReaderPinch();
   $("themeGroup").querySelectorAll("[data-theme]").forEach((b) => {
     b.addEventListener("click", () => applyTheme(b.dataset.theme));

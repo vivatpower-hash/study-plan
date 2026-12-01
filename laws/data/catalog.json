@@ -24,6 +24,38 @@
       ]
     },
     {
+      "id": "แพ่งแยกเรื่อง",
+      "title": "แพ่งแยกเรื่อง",
+      "count": 25,
+      "books": [
+        "ppp_person",
+        "ppp_juract",
+        "ppp_prescript",
+        "ppp_oblig",
+        "ppp_contract",
+        "ppp_gestio",
+        "ppp_tort",
+        "ppp_sale",
+        "ppp_hire",
+        "ppp_hirework",
+        "ppp_carriage",
+        "ppp_loan",
+        "ppp_surety",
+        "ppp_warehouse",
+        "ppp_agency",
+        "ppp_compromise",
+        "ppp_gambling",
+        "ppp_account",
+        "ppp_insurance",
+        "ppp_bills",
+        "ppp_partnership",
+        "ppp_assoc",
+        "ppp_property",
+        "ppp_family",
+        "ppp_succession"
+      ]
+    },
+    {
       "id": "พยานหลักฐาน",
       "title": "พยานหลักฐาน",
       "count": 1,
@@ -138,6 +170,485 @@
       "group": "แพ่ง",
       "spine": "vp",
       "file": "books/pvp.json"
+    },
+    {
+      "id": "ppp_person",
+      "short": "บุคคล",
+      "title": "บุคคล",
+      "subtitle": "ป.พ.พ. ม.๑–๑๔๘",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t0",
+      "file": "books/ppp_person.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๑–๑๔๘",
+      "ranges": [
+        [
+          "1",
+          "148"
+        ]
+      ],
+      "tint": 0
+    },
+    {
+      "id": "ppp_juract",
+      "short": "นิติกรรม",
+      "title": "นิติกรรม",
+      "subtitle": "ป.พ.พ. ม.๑๔๙–๑๙๓",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t1",
+      "file": "books/ppp_juract.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๑๔๙–๑๙๓",
+      "ranges": [
+        [
+          "149",
+          "193"
+        ]
+      ],
+      "tint": 1
+    },
+    {
+      "id": "ppp_prescript",
+      "short": "อายุความ",
+      "title": "อายุความ",
+      "subtitle": "ป.พ.พ. ม.๑๙๓/๑–๑๙๓/๓๕",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t2",
+      "file": "books/ppp_prescript.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๑๙๓/๑–๑๙๓/๓๕",
+      "ranges": [
+        [
+          "193/1",
+          "193/35"
+        ]
+      ],
+      "tint": 2
+    },
+    {
+      "id": "ppp_oblig",
+      "short": "หนี้",
+      "title": "หนี้",
+      "subtitle": "ป.พ.พ. ม.๑๙๔–๓๕๓",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t3",
+      "file": "books/ppp_oblig.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๑๙๔–๓๕๓",
+      "ranges": [
+        [
+          "194",
+          "353"
+        ]
+      ],
+      "tint": 3
+    },
+    {
+      "id": "ppp_contract",
+      "short": "สัญญา",
+      "title": "สัญญา",
+      "subtitle": "ป.พ.พ. ม.๓๕๔–๓๙๔",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t4",
+      "file": "books/ppp_contract.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๓๕๔–๓๙๔",
+      "ranges": [
+        [
+          "354",
+          "394"
+        ]
+      ],
+      "tint": 4
+    },
+    {
+      "id": "ppp_gestio",
+      "short": "นอกสั่ง · ลาภมิควรได้",
+      "title": "จัดการงานนอกสั่งและลาภมิควรได้",
+      "subtitle": "ป.พ.พ. ม.๓๙๕–๔๑๙",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t5",
+      "file": "books/ppp_gestio.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๓๙๕–๔๑๙",
+      "ranges": [
+        [
+          "395",
+          "419"
+        ]
+      ],
+      "tint": 5
+    },
+    {
+      "id": "ppp_tort",
+      "short": "ละเมิด",
+      "title": "ละเมิด",
+      "subtitle": "ป.พ.พ. ม.๔๒๐–๔๕๒",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t6",
+      "file": "books/ppp_tort.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๔๒๐–๔๕๒",
+      "ranges": [
+        [
+          "420",
+          "452"
+        ]
+      ],
+      "tint": 6
+    },
+    {
+      "id": "ppp_sale",
+      "short": "ซื้อขาย แลกเปลี่ยน ให้",
+      "title": "ซื้อขาย แลกเปลี่ยน ให้",
+      "subtitle": "ป.พ.พ. ม.๔๕๓–๕๓๖",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t0",
+      "file": "books/ppp_sale.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๔๕๓–๕๓๖",
+      "ranges": [
+        [
+          "453",
+          "536"
+        ]
+      ],
+      "tint": 0
+    },
+    {
+      "id": "ppp_hire",
+      "short": "เช่าทรัพย์ · เช่าซื้อ",
+      "title": "เช่าทรัพย์และเช่าซื้อ",
+      "subtitle": "ป.พ.พ. ม.๕๓๗–๕๗๔",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t1",
+      "file": "books/ppp_hire.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๕๓๗–๕๗๔",
+      "ranges": [
+        [
+          "537",
+          "574"
+        ]
+      ],
+      "tint": 1
+    },
+    {
+      "id": "ppp_hirework",
+      "short": "จ้างแรงงาน · จ้างทำของ",
+      "title": "จ้างแรงงานและจ้างทำของ",
+      "subtitle": "ป.พ.พ. ม.๕๗๕–๖๐๗",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t2",
+      "file": "books/ppp_hirework.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๕๗๕–๖๐๗",
+      "ranges": [
+        [
+          "575",
+          "607"
+        ]
+      ],
+      "tint": 2
+    },
+    {
+      "id": "ppp_carriage",
+      "short": "รับขน",
+      "title": "รับขน",
+      "subtitle": "ป.พ.พ. ม.๖๐๘–๖๓๙",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t3",
+      "file": "books/ppp_carriage.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๖๐๘–๖๓๙",
+      "ranges": [
+        [
+          "608",
+          "639"
+        ]
+      ],
+      "tint": 3
+    },
+    {
+      "id": "ppp_loan",
+      "short": "ยืม · ฝากทรัพย์",
+      "title": "ยืมและฝากทรัพย์",
+      "subtitle": "ป.พ.พ. ม.๖๔๐–๖๗๙",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t4",
+      "file": "books/ppp_loan.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๖๔๐–๖๗๙",
+      "ranges": [
+        [
+          "640",
+          "679"
+        ]
+      ],
+      "tint": 4
+    },
+    {
+      "id": "ppp_surety",
+      "short": "ค้ำประกัน จำนอง จำนำ",
+      "title": "ค้ำประกัน จำนอง จำนำ",
+      "subtitle": "ป.พ.พ. ม.๖๘๐–๗๖๙",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t5",
+      "file": "books/ppp_surety.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๖๘๐–๗๖๙",
+      "ranges": [
+        [
+          "680",
+          "769"
+        ]
+      ],
+      "tint": 5
+    },
+    {
+      "id": "ppp_warehouse",
+      "short": "เก็บของในคลังสินค้า",
+      "title": "เก็บของในคลังสินค้า",
+      "subtitle": "ป.พ.พ. ม.๗๗๐–๗๙๖",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t6",
+      "file": "books/ppp_warehouse.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๗๗๐–๗๙๖",
+      "ranges": [
+        [
+          "770",
+          "796"
+        ]
+      ],
+      "tint": 6
+    },
+    {
+      "id": "ppp_agency",
+      "short": "ตัวแทน · นายหน้า",
+      "title": "ตัวแทนและนายหน้า",
+      "subtitle": "ป.พ.พ. ม.๗๙๗–๘๔๙",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t0",
+      "file": "books/ppp_agency.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๗๙๗–๘๔๙",
+      "ranges": [
+        [
+          "797",
+          "849"
+        ]
+      ],
+      "tint": 0
+    },
+    {
+      "id": "ppp_compromise",
+      "short": "ประนีประนอมยอมความ",
+      "title": "ประนีประนอมยอมความ",
+      "subtitle": "ป.พ.พ. ม.๘๕๐–๘๕๒",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t1",
+      "file": "books/ppp_compromise.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๘๕๐–๘๕๒",
+      "ranges": [
+        [
+          "850",
+          "852"
+        ]
+      ],
+      "tint": 1
+    },
+    {
+      "id": "ppp_gambling",
+      "short": "พนันขันต่อ",
+      "title": "การพนันและขันต่อ",
+      "subtitle": "ป.พ.พ. ม.๘๕๓–๘๕๕",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t2",
+      "file": "books/ppp_gambling.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๘๕๓–๘๕๕",
+      "ranges": [
+        [
+          "853",
+          "855"
+        ]
+      ],
+      "tint": 2
+    },
+    {
+      "id": "ppp_account",
+      "short": "บัญชีเดินสะพัด",
+      "title": "บัญชีเดินสะพัด",
+      "subtitle": "ป.พ.พ. ม.๘๕๖–๘๖๐",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t3",
+      "file": "books/ppp_account.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๘๕๖–๘๖๐",
+      "ranges": [
+        [
+          "856",
+          "860"
+        ]
+      ],
+      "tint": 3
+    },
+    {
+      "id": "ppp_insurance",
+      "short": "ประกันภัย",
+      "title": "ประกันภัย",
+      "subtitle": "ป.พ.พ. ม.๘๖๑–๘๙๗",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t4",
+      "file": "books/ppp_insurance.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๘๖๑–๘๙๗",
+      "ranges": [
+        [
+          "861",
+          "897"
+        ]
+      ],
+      "tint": 4
+    },
+    {
+      "id": "ppp_bills",
+      "short": "ตั๋วเงิน",
+      "title": "ตั๋วเงิน",
+      "subtitle": "ป.พ.พ. ม.๘๙๘–๑๐๑๑",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t5",
+      "file": "books/ppp_bills.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๘๙๘–๑๐๑๑",
+      "ranges": [
+        [
+          "898",
+          "1011"
+        ]
+      ],
+      "tint": 5
+    },
+    {
+      "id": "ppp_partnership",
+      "short": "หุ้นส่วนและบริษัท",
+      "title": "หุ้นส่วนและบริษัท",
+      "subtitle": "ป.พ.พ. ม.๑๐๑๒–๑๒๗๔",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t6",
+      "file": "books/ppp_partnership.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๑๐๑๒–๑๒๗๔",
+      "ranges": [
+        [
+          "1012",
+          "1274"
+        ]
+      ],
+      "tint": 6
+    },
+    {
+      "id": "ppp_assoc",
+      "short": "สมาคม",
+      "title": "สมาคม",
+      "subtitle": "ป.พ.พ. ม.๗๘–๑๐๙ และ ม.๑๒๗๔",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t0",
+      "file": "books/ppp_assoc.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๗๘–๑๐๙ และ ม.๑๒๗๔",
+      "ranges": [
+        [
+          "78",
+          "109"
+        ],
+        [
+          "1274",
+          "1274"
+        ]
+      ],
+      "tint": 0
+    },
+    {
+      "id": "ppp_property",
+      "short": "ทรัพย์",
+      "title": "ทรัพย์",
+      "subtitle": "ป.พ.พ. ม.๑๒๙๘–๑๔๓๔",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t1",
+      "file": "books/ppp_property.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๑๒๙๘–๑๔๓๔",
+      "ranges": [
+        [
+          "1298",
+          "1434"
+        ]
+      ],
+      "tint": 1
+    },
+    {
+      "id": "ppp_family",
+      "short": "ครอบครัว",
+      "title": "ครอบครัว",
+      "subtitle": "ป.พ.พ. ม.๑๔๓๕–๑๕๙๘/๔๑",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t2",
+      "file": "books/ppp_family.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๑๔๓๕–๑๕๙๘/๔๑",
+      "ranges": [
+        [
+          "1435",
+          "1598/41"
+        ]
+      ],
+      "tint": 2
+    },
+    {
+      "id": "ppp_succession",
+      "short": "มรดก",
+      "title": "มรดก",
+      "subtitle": "ป.พ.พ. ม.๑๕๙๙–๑๗๕๕",
+      "edition": "แก้ไขถึงฉบับที่ ๒๕ พ.ศ. ๒๕๖๘",
+      "group": "แพ่งแยกเรื่อง",
+      "spine": "p-t3",
+      "file": "books/ppp_succession.json",
+      "topicOf": "ppp",
+      "rangeLabel": "ม.๑๕๙๙–๑๗๕๕",
+      "ranges": [
+        [
+          "1599",
+          "1755"
+        ]
+      ],
+      "tint": 3
     },
     {
       "id": "evidence",
@@ -360,5 +871,290 @@
       "spine": "revenue",
       "file": "books/revenue.json"
     }
-  ]
+  ],
+  "pppTopics": {
+    "parent": "ppp",
+    "parentShort": "ป.พ.พ.",
+    "books": [
+      {
+        "id": "ppp_person",
+        "short": "บุคคล",
+        "rangeLabel": "ม.๑–๑๔๘",
+        "ranges": [
+          [
+            "1",
+            "148"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_juract",
+        "short": "นิติกรรม",
+        "rangeLabel": "ม.๑๔๙–๑๙๓",
+        "ranges": [
+          [
+            "149",
+            "193"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_prescript",
+        "short": "อายุความ",
+        "rangeLabel": "ม.๑๙๓/๑–๑๙๓/๓๕",
+        "ranges": [
+          [
+            "193/1",
+            "193/35"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_oblig",
+        "short": "หนี้",
+        "rangeLabel": "ม.๑๙๔–๓๕๓",
+        "ranges": [
+          [
+            "194",
+            "353"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_contract",
+        "short": "สัญญา",
+        "rangeLabel": "ม.๓๕๔–๓๙๔",
+        "ranges": [
+          [
+            "354",
+            "394"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_gestio",
+        "short": "นอกสั่ง · ลาภมิควรได้",
+        "rangeLabel": "ม.๓๙๕–๔๑๙",
+        "ranges": [
+          [
+            "395",
+            "419"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_tort",
+        "short": "ละเมิด",
+        "rangeLabel": "ม.๔๒๐–๔๕๒",
+        "ranges": [
+          [
+            "420",
+            "452"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_sale",
+        "short": "ซื้อขาย แลกเปลี่ยน ให้",
+        "rangeLabel": "ม.๔๕๓–๕๓๖",
+        "ranges": [
+          [
+            "453",
+            "536"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_hire",
+        "short": "เช่าทรัพย์ · เช่าซื้อ",
+        "rangeLabel": "ม.๕๓๗–๕๗๔",
+        "ranges": [
+          [
+            "537",
+            "574"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_hirework",
+        "short": "จ้างแรงงาน · จ้างทำของ",
+        "rangeLabel": "ม.๕๗๕–๖๐๗",
+        "ranges": [
+          [
+            "575",
+            "607"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_carriage",
+        "short": "รับขน",
+        "rangeLabel": "ม.๖๐๘–๖๓๙",
+        "ranges": [
+          [
+            "608",
+            "639"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_loan",
+        "short": "ยืม · ฝากทรัพย์",
+        "rangeLabel": "ม.๖๔๐–๖๗๙",
+        "ranges": [
+          [
+            "640",
+            "679"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_surety",
+        "short": "ค้ำประกัน จำนอง จำนำ",
+        "rangeLabel": "ม.๖๘๐–๗๖๙",
+        "ranges": [
+          [
+            "680",
+            "769"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_warehouse",
+        "short": "เก็บของในคลังสินค้า",
+        "rangeLabel": "ม.๗๗๐–๗๙๖",
+        "ranges": [
+          [
+            "770",
+            "796"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_agency",
+        "short": "ตัวแทน · นายหน้า",
+        "rangeLabel": "ม.๗๙๗–๘๔๙",
+        "ranges": [
+          [
+            "797",
+            "849"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_compromise",
+        "short": "ประนีประนอมยอมความ",
+        "rangeLabel": "ม.๘๕๐–๘๕๒",
+        "ranges": [
+          [
+            "850",
+            "852"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_gambling",
+        "short": "พนันขันต่อ",
+        "rangeLabel": "ม.๘๕๓–๘๕๕",
+        "ranges": [
+          [
+            "853",
+            "855"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_account",
+        "short": "บัญชีเดินสะพัด",
+        "rangeLabel": "ม.๘๕๖–๘๖๐",
+        "ranges": [
+          [
+            "856",
+            "860"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_insurance",
+        "short": "ประกันภัย",
+        "rangeLabel": "ม.๘๖๑–๘๙๗",
+        "ranges": [
+          [
+            "861",
+            "897"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_bills",
+        "short": "ตั๋วเงิน",
+        "rangeLabel": "ม.๘๙๘–๑๐๑๑",
+        "ranges": [
+          [
+            "898",
+            "1011"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_partnership",
+        "short": "หุ้นส่วนและบริษัท",
+        "rangeLabel": "ม.๑๐๑๒–๑๒๗๔",
+        "ranges": [
+          [
+            "1012",
+            "1274"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_assoc",
+        "short": "สมาคม",
+        "rangeLabel": "ม.๗๘–๑๐๙ และ ม.๑๒๗๔",
+        "ranges": [
+          [
+            "78",
+            "109"
+          ],
+          [
+            "1274",
+            "1274"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_property",
+        "short": "ทรัพย์",
+        "rangeLabel": "ม.๑๒๙๘–๑๔๓๔",
+        "ranges": [
+          [
+            "1298",
+            "1434"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_family",
+        "short": "ครอบครัว",
+        "rangeLabel": "ม.๑๔๓๕–๑๕๙๘/๔๑",
+        "ranges": [
+          [
+            "1435",
+            "1598/41"
+          ]
+        ]
+      },
+      {
+        "id": "ppp_succession",
+        "short": "มรดก",
+        "rangeLabel": "ม.๑๕๙๙–๑๗๕๕",
+        "ranges": [
+          [
+            "1599",
+            "1755"
+          ]
+        ]
+      }
+    ]
+  }
 }
