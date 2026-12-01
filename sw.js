@@ -1,16 +1,17 @@
 /* Study-plan service worker.
-   Scope: /study-plan/  — does NOT handle /study-plan/notebook/ (that app has its own SW).
+   Scope: /study-plan/  — does NOT handle /study-plan/notebook/ or /study-plan/laws/ (those apps have their own SW).
    HTML/plan data: network-first, cache fallback (online users get plan updates).
    Cache name is versioned so a new deploy (changed sw.js) drops the old cache.
 */
-const VERSION = 'sp-v1-12011540';
+const VERSION = 'sp-v1-12012115';
 const CACHE = 'study-plan-' + VERSION;
 const CORE = ['./', './index.html', './icon.png', './manifest.webmanifest', './vendor/fflate.min.js', './vendor/qrcode.js'];
 
-function isNotebook(url) {
+function isNestedApp(url) {
   try {
     const p = new URL(url, self.location.href).pathname;
-    return p.includes('/notebook/') || /\/notebook\/?$/.test(p);
+    return p.includes('/notebook/') || /\/notebook\/?$/.test(p)
+        || p.includes('/laws/') || /\/laws\/?$/.test(p);
   } catch (e) {
     return false;
   }
@@ -42,7 +43,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   // Let the notebook SW (or the network) handle /notebook/
-  if (isNotebook(url.href)) return;
+  if (isNestedApp(url.href)) return;
 
   event.respondWith(networkFirst(req));
 });

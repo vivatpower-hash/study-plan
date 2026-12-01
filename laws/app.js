@@ -1,0 +1,729 @@
+/* Laws PWA — shelf of official statute books, offline after first open. */
+(function () {
+  "use strict";
+
+  const TH = "๐๑๒๓๔๕๖๗๘๙";
+  const AR = "0123456789";
+  const TH2AR = {};
+  const AR2TH = {};
+  for (let i = 0; i < 10; i++) {
+    TH2AR[TH[i]] = AR[i];
+    AR2TH[AR[i]] = TH[i];
+  }
+  function toArab(s) {
+    return String(s).replace(/[๐-๙]/g, (c) => TH2AR[c] || c);
+  }
+  function toThai(s) {
+    return String(s).replace(/[0-9]/g, (c) => AR2TH[c] || c);
+  }
+
+  const SUFFIX = "ทวิ|ตรี|จัตวา|เบญจ|สัตต|อัฏฐ|นว|ทศ|ฉ";
+  const BM_KEY = "laws-bookmarks-v1";
+  const THEME_KEY = "laws-theme";
+  const TOC_KEY = "laws-toc-open";
+
+  const $ = (id) => document.getElementById(id);
+  const app = $("app");
+  const viewShelf = $("view-shelf");
+  const viewReader = $("view-reader");
+  const shelfMain = $("shelfMain");
+  const shelfStatus = $("shelfStatus");
+
+  let catalog = null;
+  const books = new Map();
+  let current = null; // { book, id, code? }
+  let activeArt = null;
+  let sideMode = "toc"; // toc | bm
+  let gotoCode = null; // for evidence book
+  let searchOpen = false;
+
+  function toast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => {
+      el.hidden = true;
+    }, 2400);
+  }
+
+  function loadBookmarks() {
+    try {
+      return JSON.parse(localStorage.getItem(BM_KEY) || "{}");
+    } catch (e) {
+      return {};
+    }
+  }
+  function saveBookmarks(data) {
+    localStorage.setItem(BM_KEY, JSON.stringify(data));
+  }
+  function bmId(bookId, artId) {
+    return bookId + ":" + artId;
+  }
+  function isBookmarked(bookId, artId) {
+    const all = loadBookmarks();
+    return (all[bookId] || []).some((x) => x.id === artId);
+  }
+  function toggleBookmark(book, art) {
+    const all = loadBookmarks();
+    const list = all[book.id] || [];
+    const i = list.findIndex((x) => x.id === art.id);
+    if (i >= 0) list.splice(i, 1);
+    else {
+      list.unshift({
+        id: art.id,
+        key: art.key,
+        label: art.label,
+        code: art.code || null,
+        codeShort: art.codeShort || null,
+        path: pathLabel(art),
+      });
+    }
+    all[book.id] = list;
+    saveBookmarks(all);
+    return i < 0;
+  }
+
+  function pathLabel(block) {
+    const p = block.path || [];
+    const parts = p.map((x) => [x.label, x.title].filter(Boolean).join(" ")).filter(Boolean);
+    if (block.codeShort) parts.unshift(block.codeShort);
+    return parts.join(" · ");
+  }
+
+  /* ---------- data ---------- */
+  async function loadCatalog() {
+    const res = await fetch("data/catalog.json");
+    if (!res.ok) throw new Error("โหลดชั้นหนังสือไม่สำเร็จ");
+    catalog = await res.json();
+    return catalog;
+  }
+  async function loadBook(id) {
+    if (books.has(id)) return books.get(id);
+    const entry = catalog.books.find((b) => b.id === id);
+    if (!entry) throw new Error("ไม่พบเล่มนี้");
+    const res = await fetch("data/" + entry.file);
+    if (!res.ok) throw new Error("โหลดเล่มไม่สำเร็จ");
+    const book = await res.json();
+    books.set(id, book);
+    return book;
+  }
+
+  /* ---------- shelf ---------- */
+  function renderShelf() {
+    const groups = catalog.groups;
+    const byId = Object.fromEntries(catalog.books.map((b) => [b.id, b]));
+    const html = groups
+      .map((g) => {
+        const cards = g.books
+          .map((id) => {
+            const b = byId[id];
+            if (!b) return "";
+            return `<button type="button" class="nbk ${escapeAttr(b.spine)}" data-book="${escapeAttr(b.id)}" aria-label="${escapeAttr(b.short)}">
+              <div class="spine"></div>
+              <div class="body">
+                <div class="nt">${escapeHtml(b.short)}</div>
+                <div class="ns">${escapeHtml(b.subtitle || b.title)}</div>
+                <div class="foot">
+                  <span class="tag navy">${b.compiled ? "รวมเล่ม" : "ตัวบท"}</span>
+                  <span class="muted">${escapeHtml(b.edition || "")}</span>
+                </div>
+              </div>
+            </button>`;
+          })
+          .join("");
+        const n = toThai(g.books.length);
+        return `<div class="sec-row"><h2>${escapeHtml(g.title)}</h2><span class="muted">${n} เล่ม</span></div>
+                <div class="nbooks">${cards}</div>`;
+      })
+      .join("");
+    shelfMain.innerHTML =
+      html +
+      `<p class="muted" style="text-align:center;margin-top:4px;line-height:1.5">${escapeHtml(catalog.sourceNote || "")}</p>`;
+    shelfMain.querySelectorAll(".nbk").forEach((el) => {
+      el.addEventListener("click", () => navigate("/" + el.dataset.book));
+    });
+  }
+
+  /* ---------- routing ---------- */
+  function parseHash() {
+    const raw = (location.hash || "#/").replace(/^#/, "");
+    const parts = raw.split("/").filter(Boolean);
+    // / , /pao , /pao/264 , /evidence/pva/226
+    if (!parts.length) return { view: "shelf" };
+    const id = parts[0];
+    if (id === "evidence" && parts[1] && parts[2]) {
+      return { view: "reader", id, code: parts[1], art: parts[2] };
+    }
+    if (id === "evidence" && parts[1]) {
+      // /evidence/226 or /evidence/pva
+      if (parts[1] === "pva" || parts[1] === "pvp") {
+        return { view: "reader", id, code: parts[1] };
+      }
+      return { view: "reader", id, art: parts[1] };
+    }
+    return { view: "reader", id, art: parts[1] };
+  }
+  function navigate(path, replace) {
+    const hash = "#" + (path.startsWith("/") ? path : "/" + path);
+    if (replace) location.replace(hash);
+    else location.hash = hash;
+  }
+  function bookPath(book, art, code) {
+    if (book.id === "evidence") {
+      const c = code || (art && art.code) || gotoCode || "";
+      const k = art ? art.key : "";
+      if (c && k) return `/evidence/${c}/${k}`;
+      if (c) return `/evidence/${c}`;
+      return "/evidence";
+    }
+    return art ? `/${book.id}/${art.key}` : `/${book.id}`;
+  }
+
+  async function applyRoute() {
+    const r = parseHash();
+    if (r.view === "shelf") {
+      showShelf();
+      return;
+    }
+    try {
+      const book = await loadBook(r.id);
+      showReader(book, r);
+    } catch (e) {
+      toast(e.message || "เปิดเล่มไม่สำเร็จ");
+      showShelf();
+    }
+  }
+
+  function showShelf() {
+    current = null;
+    viewReader.hidden = true;
+    viewShelf.hidden = false;
+    document.body.classList.remove("ls");
+    document.title = "ตัวบทกฎหมาย";
+  }
+
+  /* ---------- reader ---------- */
+  function showReader(book, route) {
+    current = { book, id: book.id };
+    viewShelf.hidden = true;
+    viewReader.hidden = false;
+    document.body.classList.add("ls");
+    $("rdShort").textContent = book.short;
+    $("rdSub").textContent = book.title + (book.edition ? " · " + book.edition : "");
+    document.title = book.short + " — ตัวบทกฎหมาย";
+
+    const compiled = !!book.compiled;
+    $("gotoCodes").hidden = !compiled;
+    if (compiled) renderGotoCodes(book, route.code || null);
+    else gotoCode = null;
+
+    renderPage(book);
+    renderSide();
+
+    let art = null;
+    if (route.art) {
+      art = findArticle(book, route.art, route.code || gotoCode);
+      if (!art && compiled && !route.code) {
+        const hits = findArticlesAnyCode(book, route.art);
+        if (hits.length === 1) art = hits[0];
+        else if (hits.length > 1) {
+          gotoCode = null;
+          highlightGotoCodes(hits.map((h) => h.code));
+          toast("มาตรานี้มีในทั้ง ป.วิ.พ. และ ป.วิ.อ. — เลือกประมวลก่อน");
+        }
+      }
+    }
+    if (art) {
+      if (art.code) {
+        gotoCode = art.code;
+        highlightGotoCodes([art.code]);
+      }
+      $("gotoInput").value = toArab(art.key);
+      scrollToArt(art.id, true);
+    } else {
+      $("page").scrollTop = 0;
+      setActiveArt(null);
+    }
+
+    // close search if switching books
+    if (searchOpen) closeSearch();
+    $("searchInput").value = "";
+    applyTocVisibility();
+  }
+
+  function renderGotoCodes(book, selected) {
+    const codes = book.codes || [];
+    gotoCode = selected || gotoCode || null;
+    $("gotoCodes").innerHTML = codes
+      .map(
+        (c) =>
+          `<button type="button" class="cp${gotoCode === c.id ? " on" : ""}" data-code="${escapeAttr(c.id)}" title="${escapeAttr(c.range || c.title)}">${escapeHtml(c.short)}</button>`
+      )
+      .join("");
+    $("gotoCodes").querySelectorAll(".cp").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        gotoCode = btn.dataset.code;
+        highlightGotoCodes([gotoCode]);
+        const q = $("gotoInput").value.trim();
+        if (q) doGoto();
+      });
+    });
+  }
+  function highlightGotoCodes(ids) {
+    $("gotoCodes").querySelectorAll(".cp").forEach((btn) => {
+      btn.classList.toggle("on", ids.length === 1 && btn.dataset.code === ids[0]);
+      btn.classList.toggle("match", ids.includes(btn.dataset.code));
+    });
+  }
+
+  function findArticle(book, key, code) {
+    const k = normalizeKey(key);
+    if (!k) return null;
+    if (book.compiled) {
+      const c = code || gotoCode;
+      if (c) {
+        const id = book.articles[c + ":" + k];
+        return id ? blockById(book, id) : null;
+      }
+      return null;
+    }
+    const id = book.articles[k];
+    return id ? blockById(book, id) : null;
+  }
+  function findArticlesAnyCode(book, key) {
+    const k = normalizeKey(key);
+    if (!k) return [];
+    return (book.codes || [])
+      .map((c) => findArticle(book, k, c.id))
+      .filter(Boolean);
+  }
+  function blockById(book, id) {
+    return book.blocks.find((b) => b.id === id) || null;
+  }
+  function normalizeKey(raw) {
+    let s = toArab(String(raw || "")).trim();
+    s = s.replace(/^ม(?:าตรา)?\.?\s*/i, "");
+    s = s.replace(/\s+/g, "");
+    const m = s.match(new RegExp("^([0-9]+(?:/[0-9]+)?)(" + SUFFIX + ")?$"));
+    if (!m) return "";
+    return m[1] + (m[2] || "");
+  }
+
+  function renderPage(book) {
+    const page = $("page");
+    const parts = [];
+    parts.push(`<button type="button" class="bm" id="pageBm" title="คั่นหน้า" hidden></button>`);
+    parts.push(`<div class="agency">สำนักงานคณะกรรมการกฤษฎีกา</div>`);
+    parts.push(`<div class="ltitle">${escapeHtml(book.title)}</div>`);
+    if (book.edition) parts.push(`<div class="led">${escapeHtml(book.edition)}</div>`);
+    if (book.compiled && book.codes) {
+      parts.push(
+        `<div class="led">รวมเฉพาะตอนพยานหลักฐานจากทั้งสองประมวล · ตัวบทชุดเดียวกันยังอยู่ในเล่มเต็ม</div>`
+      );
+    }
+    let lastCode = null;
+    for (const b of book.blocks) {
+      if (b.type === "title") continue;
+      if (book.compiled && b.code && b.code !== lastCode && (b.type === "heading" || b.type === "article")) {
+        const codeMeta = (book.codes || []).find((c) => c.id === b.code);
+        parts.push(
+          `<div class="code-banner" id="code-${escapeAttr(b.code)}">${escapeHtml((codeMeta && codeMeta.short) || b.codeShort || "")}<div class="sub">${escapeHtml((codeMeta && codeMeta.range) || b.codeTitle || "")}</div></div>`
+        );
+        lastCode = b.code;
+      }
+      if (b.type === "heading") {
+        const cls = b.level === "pak" || b.level === "lak" || b.level === "trans" || b.level === "code" ? "chap" : "chap sub";
+        const label = [b.label, b.title].filter(Boolean).join(" ");
+        parts.push(`<div class="${cls}" id="${escapeAttr(b.id)}">${escapeHtml(label)}</div>`);
+      } else if (b.type === "article") {
+        const paras = (b.paras || [])
+          .map((p, i) => {
+            const t = typeof p === "string" ? p : p.t;
+            const ind = typeof p === "object" && p.ind;
+            if (i === 0) {
+              return `<p${ind ? ' class="ind"' : ""}><span class="h">${escapeHtml(b.label)}</span> ${escapeHtml(t)}</p>`;
+            }
+            return `<p${ind ? ' class="ind"' : ""}>${escapeHtml(t)}</p>`;
+          })
+          .join("");
+        parts.push(`<div class="artblock" id="${escapeAttr(b.id)}" data-art="${escapeAttr(b.id)}">${paras}</div>`);
+      } else if (b.type === "preamble" || b.type === "note") {
+        const paras = (b.paras || []).map((p) => `<p>${escapeHtml(typeof p === "string" ? p : p.t)}</p>`).join("");
+        parts.push(`<div class="artblock" id="${escapeAttr(b.id)}"><p><span class="h">${escapeHtml(b.label || "")}</span></p>${paras}</div>`);
+      }
+    }
+    page.innerHTML = parts.join("");
+    page.querySelectorAll(".artblock[data-art]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const art = blockById(book, el.dataset.art);
+        if (art) selectArt(art, false);
+      });
+    });
+    $("pageBm").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!activeArt) return;
+      const on = toggleBookmark(book, activeArt);
+      $("pageBm").classList.toggle("on", on);
+      if (sideMode === "bm") renderSide();
+    });
+  }
+
+  function selectArt(art, scroll) {
+    setActiveArt(art);
+    if (scroll) scrollToArt(art.id, true);
+    const book = current.book;
+    const path = bookPath(book, art, art.code);
+    if (location.hash.replace(/^#/, "") !== path) {
+      history.replaceState(null, "", "#" + path);
+    }
+    $("gotoInput").value = toArab(art.key);
+    if (art.code) {
+      gotoCode = art.code;
+      highlightGotoCodes([art.code]);
+    }
+  }
+  function setActiveArt(art) {
+    activeArt = art;
+    $("page").querySelectorAll(".artblock.on").forEach((el) => el.classList.remove("on"));
+    if (art) {
+      const el = document.getElementById(art.id);
+      if (el) el.classList.add("on");
+      $("pageBm").hidden = false;
+      $("pageBm").classList.toggle("on", isBookmarked(current.book.id, art.id));
+    } else {
+      $("pageBm").hidden = true;
+    }
+    highlightToc();
+  }
+  function scrollToArt(id, highlight) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ block: "start", behavior: "auto" });
+    if (highlight) {
+      const art = blockById(current.book, id);
+      if (art && art.type === "article") setActiveArt(art);
+    }
+  }
+
+  /* ---------- side pane (TOC / bookmarks) ---------- */
+  function renderSide() {
+    $("sideTitle").textContent = sideMode === "bm" ? "คั่นหน้า" : "สารบัญ";
+    $("tabToc").classList.toggle("on", sideMode === "toc");
+    $("tabBm").classList.toggle("on", sideMode === "bm");
+    if (sideMode === "bm") renderBookmarks();
+    else renderToc();
+  }
+  function renderToc() {
+    const book = current.book;
+    const bits = [];
+    for (const item of book.toc || []) {
+      const label = [item.label, item.title].filter(Boolean).join(" ");
+      if (item.level === "code" || item.level === "pak" || item.level === "trans") {
+        bits.push(`<div class="g${item.level === "code" ? " code" : ""}" role="button" data-jump="${escapeAttr(item.id)}">${escapeHtml(label)}</div>`);
+      } else if (item.level === "lak" || item.level === "title") {
+        bits.push(`<div class="i" role="button" data-jump="${escapeAttr(item.id)}">${escapeHtml(label)}</div>`);
+      } else {
+        bits.push(`<div class="i2" role="button" data-jump="${escapeAttr(item.id)}">${escapeHtml(label)}</div>`);
+      }
+      if (item.arts && item.arts.length && item.arts.length <= 40) {
+        bits.push(
+          `<div class="arts">${item.arts
+            .map(
+              (a) =>
+                `<span class="art" data-jump="${escapeAttr(a.id)}" title="${escapeAttr((a.code ? a.code + " " : "") + "มาตรา " + a.display)}">ม.${escapeHtml(a.display)}</span>`
+            )
+            .join("")}</div>`
+        );
+      }
+    }
+    $("sideBody").innerHTML = bits.join("") || `<div class="side-empty">ไม่มีสารบัญสำหรับเล่มนี้</div>`;
+    $("sideBody").querySelectorAll("[data-jump]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const id = el.getAttribute("data-jump");
+        const b = blockById(current.book, id);
+        if (b && b.type === "article") selectArt(b, true);
+        else scrollToArt(id, false);
+        closeTocIfNarrow();
+      });
+    });
+    highlightToc();
+  }
+  function highlightToc() {
+    $("sideBody").querySelectorAll(".on").forEach((el) => el.classList.remove("on"));
+    if (!activeArt) return;
+    const el = $("sideBody").querySelector(`[data-jump="${cssEscape(activeArt.id)}"]`);
+    if (el) {
+      el.classList.add("on");
+      const wrap = el.closest(".i,.i2,.g");
+      if (wrap) wrap.classList.add("on");
+      el.scrollIntoView({ block: "nearest" });
+    }
+  }
+  function renderBookmarks() {
+    const list = (loadBookmarks()[current.book.id] || []);
+    if (!list.length) {
+      $("sideBody").innerHTML = `<div class="side-empty">ยังไม่มีคั่นหน้าในเล่มนี้<br>แตะริบบิ้นมุมหน้าเมื่ออยู่ที่มาตราที่ต้องการ</div>`;
+      return;
+    }
+    $("sideBody").innerHTML = list
+      .map(
+        (x) =>
+          `<button type="button" class="bm-item" data-jump="${escapeAttr(x.id)}"><div class="mn">${escapeHtml(x.codeShort ? x.codeShort + " " : "")}${escapeHtml(x.label)}</div><div class="wh">${escapeHtml(x.path || "")}</div></button>`
+      )
+      .join("");
+    $("sideBody").querySelectorAll("[data-jump]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const b = blockById(current.book, el.getAttribute("data-jump"));
+        if (b && b.type === "article") selectArt(b, true);
+        else scrollToArt(el.getAttribute("data-jump"), false);
+        closeTocIfNarrow();
+      });
+    });
+  }
+
+  function applyTocVisibility() {
+    const toc = $("sidePane");
+    const narrow = window.matchMedia("(max-width: 900px)").matches;
+    if (narrow) toc.classList.toggle("open", localStorage.getItem(TOC_KEY) === "1" || sideMode === "bm");
+    else toc.classList.add("open");
+  }
+  function closeTocIfNarrow() {
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      $("sidePane").classList.remove("open");
+      localStorage.setItem(TOC_KEY, "0");
+    }
+  }
+
+  /* ---------- goto / search ---------- */
+  function doGoto() {
+    if (!current) return;
+    const raw = $("gotoInput").value;
+    const book = current.book;
+    if (book.compiled) {
+      const hits = findArticlesAnyCode(book, raw);
+      if (!hits.length) {
+        toast("ไม่พบมาตรานี้ในเล่มพยาน (ป.วิ.พ. ม.๘๔–๑๓๐ หรือ ป.วิ.อ. ม.๒๒๖–๒๔๔/๑)");
+        return;
+      }
+      if (gotoCode) {
+        const hit = hits.find((h) => h.code === gotoCode) || null;
+        if (hit) {
+          selectArt(hit, true);
+          return;
+        }
+        toast("มาตรานี้ไม่ได้อยู่ใน " + ((book.codes || []).find((c) => c.id === gotoCode) || {}).short + " — อยู่ที่ " + hits.map((h) => h.codeShort).join(" และ "));
+        highlightGotoCodes(hits.map((h) => h.code));
+        if (hits.length === 1) {
+          gotoCode = hits[0].code;
+          selectArt(hits[0], true);
+        }
+        return;
+      }
+      if (hits.length === 1) {
+        gotoCode = hits[0].code;
+        highlightGotoCodes([gotoCode]);
+        selectArt(hits[0], true);
+        return;
+      }
+      highlightGotoCodes(hits.map((h) => h.code));
+      toast("มาตรานี้มีในทั้ง ป.วิ.พ. และ ป.วิ.อ. — เลือกประมวลทางซ้ายแล้วกดไปอีกครั้ง");
+      return;
+    }
+    const art = findArticle(book, raw);
+    if (!art) {
+      toast("ไม่พบมาตรา " + raw.trim() + " ในเล่มนี้ (ถ้ามีทวิ/ตรี พิมพ์ต่อท้าย เช่น 127ทวิ)");
+      return;
+    }
+    selectArt(art, true);
+  }
+
+  function doSearch(q) {
+    q = (q || "").trim();
+    if (!q || !current) return;
+    const book = current.book;
+    const qn = q.toLowerCase();
+    const qArab = toArab(q);
+    const hits = [];
+    for (const b of book.blocks) {
+      if (b.type !== "article") continue;
+      const text = (b.paras || []).map((p) => (typeof p === "string" ? p : p.t)).join(" ");
+      const hay = b.label + " " + text;
+      const idx = hay.indexOf(q);
+      const idx2 = toArab(hay).indexOf(qArab);
+      const at = idx >= 0 ? idx : idx2;
+      if (at < 0) continue;
+      const src = idx >= 0 ? hay : toArab(hay);
+      const needle = idx >= 0 ? q : qArab;
+      const start = Math.max(0, at - 40);
+      let snip = src.slice(start, at + needle.length + 80);
+      if (start > 0) snip = "…" + snip;
+      if (at + needle.length + 80 < src.length) snip += "…";
+      hits.push({ art: b, snip, q: idx >= 0 ? q : needle });
+      if (hits.length >= 80) break;
+    }
+    openSearch(q, hits);
+  }
+  function openSearch(q, hits) {
+    searchOpen = true;
+    $("readSplit").hidden = true;
+    $("searchPane").hidden = false;
+    $("searchQ").textContent = q;
+    $("searchN").textContent = hits.length ? "พบ " + toThai(hits.length) + " แห่ง" : "ไม่พบในเล่มนี้";
+    $("searchHits").innerHTML = hits
+      .map((h, i) => {
+        const marked = escapeHtml(h.snip).replaceAll(escapeHtml(h.q), "<mark>" + escapeHtml(h.q) + "</mark>");
+        return `<button type="button" class="hit" data-i="${i}">
+          <div class="k"><span class="mn">${escapeHtml(h.art.codeShort ? h.art.codeShort + " " : "")}${escapeHtml(h.art.label)}</span>
+          <span class="wh">${escapeHtml(pathLabel(h.art))}</span></div>
+          <div class="sn">${marked}</div>
+        </button>`;
+      })
+      .join("");
+    $("searchHits").querySelectorAll(".hit").forEach((el, i) => {
+      el.addEventListener("click", () => {
+        closeSearch();
+        selectArt(hits[i].art, true);
+      });
+    });
+  }
+  function closeSearch() {
+    searchOpen = false;
+    $("searchPane").hidden = true;
+    $("readSplit").hidden = false;
+  }
+
+  /* ---------- theme ---------- */
+  function applyTheme(name) {
+    document.body.classList.remove("sepia", "dark");
+    if (name === "sepia") document.body.classList.add("sepia");
+    if (name === "dark") document.body.classList.add("dark");
+    localStorage.setItem(THEME_KEY, name);
+    $("themeGroup").querySelectorAll("[data-theme]").forEach((b) => {
+      b.classList.toggle("on", b.dataset.theme === name);
+    });
+  }
+
+  /* ---------- offline / SW ---------- */
+  function setStatus(kind, text) {
+    shelfStatus.textContent = text;
+    shelfStatus.className = "pill" + (kind === "ok" ? " ok" : "");
+  }
+  async function registerSW() {
+    if (!("serviceWorker" in navigator)) {
+      setStatus("", "โหมดออนไลน์");
+      return;
+    }
+    try {
+      const reg = await navigator.serviceWorker.register("sw.js", { scope: "./" });
+      await navigator.serviceWorker.ready;
+      // prefetch remaining books so the first open leaves the app fully offline
+      prefetchAll();
+      if (reg.update) reg.update().catch(() => {});
+    } catch (e) {
+      setStatus("", "ยังไม่พร้อมออฟไลน์");
+    }
+  }
+  async function prefetchAll() {
+    if (!catalog) return;
+    const files = ["data/catalog.json"].concat(catalog.books.map((b) => "data/" + b.file));
+    let done = 0;
+    setStatus("", "กำลังเก็บในเครื่อง… ๐/" + toThai(files.length));
+    // fetch through SW so they land in the cache
+    const queue = files.slice();
+    const workers = new Array(3).fill(null).map(async () => {
+      while (queue.length) {
+        const f = queue.shift();
+        try {
+          await fetch(f, { cache: "reload" });
+        } catch (e) {}
+        done++;
+        if (!navigator.onLine || done < files.length) {
+          setStatus("", "กำลังเก็บในเครื่อง… " + toThai(done) + "/" + toThai(files.length));
+        }
+      }
+    });
+    await Promise.all(workers);
+    setStatus("ok", navigator.onLine ? "พร้อมออฟไลน์" : "ออฟไลน์");
+  }
+  function syncOnline() {
+    if (shelfStatus.textContent.startsWith("กำลังเก็บ")) return;
+    if (!navigator.onLine) setStatus("ok", "ออฟไลน์");
+    else if (navigator.serviceWorker && navigator.serviceWorker.controller) setStatus("ok", "พร้อมออฟไลน์");
+  }
+
+  /* ---------- helpers ---------- */
+  function escapeHtml(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function escapeAttr(s) {
+    return escapeHtml(s).replace(/'/g, "&#39;");
+  }
+  function cssEscape(s) {
+    if (window.CSS && CSS.escape) return CSS.escape(s);
+    return String(s).replace(/"/g, '\\"');
+  }
+
+  /* ---------- events ---------- */
+  $("btnBack").addEventListener("click", () => navigate("/"));
+  $("btnGoto").addEventListener("click", doGoto);
+  $("gotoInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      doGoto();
+    }
+  });
+  $("gotoInput").addEventListener("input", () => {
+    if (!current || !current.book.compiled) return;
+    const hits = findArticlesAnyCode(current.book, $("gotoInput").value);
+    if (hits.length) highlightGotoCodes(hits.map((h) => h.code));
+  });
+  $("searchInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      doSearch($("searchInput").value);
+    }
+  });
+  $("btnCloseSearch").addEventListener("click", closeSearch);
+  $("tabToc").addEventListener("click", () => {
+    sideMode = "toc";
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      $("sidePane").classList.add("open");
+      localStorage.setItem(TOC_KEY, "1");
+    }
+    renderSide();
+  });
+  $("tabBm").addEventListener("click", () => {
+    sideMode = "bm";
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      $("sidePane").classList.add("open");
+    }
+    renderSide();
+  });
+  $("themeGroup").querySelectorAll("[data-theme]").forEach((b) => {
+    b.addEventListener("click", () => applyTheme(b.dataset.theme));
+  });
+  window.addEventListener("hashchange", applyRoute);
+  window.addEventListener("resize", applyTocVisibility);
+  window.addEventListener("online", syncOnline);
+  window.addEventListener("offline", syncOnline);
+
+  applyTheme(localStorage.getItem(THEME_KEY) || "light");
+
+  (async function boot() {
+    try {
+      await loadCatalog();
+      renderShelf();
+      await applyRoute();
+      setStatus("", "กำลังเตรียมออฟไลน์");
+      registerSW();
+    } catch (e) {
+      shelfMain.innerHTML = `<p class="muted" style="padding:24px;text-align:center">โหลดชั้นหนังสือไม่สำเร็จ — เปิดตอนมีเน็ตครั้งแรก แล้วครั้งต่อไปจะใช้ได้แม้ไม่มีเน็ต</p>`;
+      setStatus("", "โหลดไม่สำเร็จ");
+    }
+  })();
+})();
