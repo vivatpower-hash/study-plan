@@ -6,6 +6,10 @@
 @font-face{font-family:THSarabunPSK;src:url('fonts/THSarabunPSK-Bold.ttf') format('truetype');font-weight:700;font-style:normal}
 
 :root{
+  --safe-top:env(safe-area-inset-top, 0px);
+  --safe-left:env(safe-area-inset-left, 0px);
+  --safe-right:env(safe-area-inset-right, 0px);
+  --safe-bottom:env(safe-area-inset-bottom, 0px);
   --navy:#1f3a5f;
   --bg:#f3f5f9;
   --text:#1b2433;
@@ -42,21 +46,29 @@ body{
 }
 header{
   background:var(--navy);color:#fff;flex:none;
-  padding:12px 22px 12px;
+  position:relative;z-index:40;
+  padding:calc(var(--safe-top) + 10px) 20px 10px;
+  min-height:calc(56px + var(--safe-top));
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  opacity:1;
 }
 header .top{display:flex;justify-content:space-between;align-items:center;gap:16px}
 header h1{font-size:22px;font-weight:700;line-height:1.25;margin:0}
 header .sub{font-size:14px;opacity:.85;margin-top:2px;font-weight:400}
-.ls header{padding:8px 20px 8px}
+.ls header{padding:calc(var(--safe-top) + 8px) 16px 8px;min-height:calc(52px + var(--safe-top))}
 .ls header h1{font-size:20px}
 .ls header .sub{font-size:13px}
 
 .back{
-  display:inline-flex;align-items:center;gap:4px;
-  font-size:15px;font-weight:600;color:#fff;opacity:.92;
-  margin-right:10px;white-space:nowrap;
+  display:inline-flex;align-items:center;justify-content:center;gap:2px;
+  min-height:44px;min-width:44px;padding:8px 16px;
+  border-radius:999px;border:0;
+  font-size:16px;font-weight:800;line-height:1.1;
+  background:#FFE8D2;color:#6B3A1E;opacity:1;
+  margin-right:12px;white-space:nowrap;flex:none;
+  box-shadow:none;
 }
-.back svg{width:18px;height:18px}
+.ls .back,#view-reader .back{background:#FFF0D6;color:#5A3A12;opacity:1}
 
 header .meta{
   font-size:14px;font-weight:600;background:#ffffff22;
@@ -372,11 +384,11 @@ button,.btn{
   display:flex;flex-direction:column;
   overflow:hidden;
   overscroll-behavior:none;
-  background:var(--bg);
-  padding-top:env(safe-area-inset-top);
-  padding-left:env(safe-area-inset-left);
-  padding-right:env(safe-area-inset-right);
-  padding-bottom:env(safe-area-inset-bottom);
+  background:#FFFCF9;
+  padding-top:0;
+  padding-left:var(--safe-left);
+  padding-right:var(--safe-right);
+  padding-bottom:var(--safe-bottom);
 }
 #view-shelf,#view-reader{
   flex:1;min-height:0;display:flex;flex-direction:column;
@@ -401,8 +413,8 @@ button.nbk{
 .page,.list-main{-webkit-user-select:text;user-select:text}
 input,textarea{ -webkit-user-select:text;user-select:text; touch-action:manipulation; font:inherit; }
 
-header{flex:none;min-height:56px}
-.ls header,.reader-on header{min-height:48px}
+header{flex:none;min-height:calc(56px + var(--safe-top))}
+.ls header,.reader-on header{min-height:calc(52px + var(--safe-top))}
 header h1,header .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hd-left{display:flex;align-items:center;min-width:0}
 .hd-titles{min-width:0}
@@ -772,16 +784,19 @@ body:not(.ls){background:#FFF8F2}
 #view-shelf header{
   background:#FFFCF9;color:#2A2430;
   border-bottom:1px solid #F0E6DC;
-  padding:12px 20px 10px;
+  padding:calc(var(--safe-top) + 10px) 16px 10px;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  opacity:1;
 }
 #view-shelf header h1{color:#3A3040}
 #view-shelf header .sub{color:#7A6A74;opacity:1;font-weight:500;white-space:normal;overflow:visible;text-overflow:unset}
 #view-shelf .pill,
 #view-shelf .pill.ok{background:#D4F3EA;color:#1A5A48}
 #view-shelf .back{
-  color:#5A4A58;opacity:1;
-  background:transparent;padding:0 4px 0 0;min-height:0;
-  box-shadow:none;border-radius:0;font-weight:700;
+  background:#FFE8D2;color:#6B3A1E;opacity:1;
+  min-height:44px;min-width:44px;padding:8px 16px;
+  border-radius:999px;font-weight:800;font-size:16px;
+  box-shadow:none;
 }
 #view-shelf .counts{
   font-size:13px;font-weight:700;
@@ -790,8 +805,9 @@ body:not(.ls){background:#FFF8F2}
 }
 body.g-civil #view-shelf header h1{color:#1E4A6E}
 body.g-special #view-shelf header h1{color:#4A2F70}
+body.g-vocab #view-shelf header h1{color:#5A4A10}
 .sepia #view-shelf header,
-.dark #view-shelf header{background:#FFFCF9;color:#2A2430}
+.dark #view-shelf header{background:#FFFCF9;color:#2A2430;-webkit-backdrop-filter:none;backdrop-filter:none}
 .sepia #view-shelf header h1,
 .dark #view-shelf header h1{color:#3A3040}
 .sepia body:not(.ls),
@@ -855,7 +871,7 @@ body.dark:not(.ls){background:#FFF8F2}
 #view-shelf .tile.vocab{background:#FFF0B3;color:#5A4A10}
 
 @media (orientation:landscape){
-  #view-shelf header{padding:8px 18px}
+  #view-shelf header{padding:calc(var(--safe-top) + 8px) 16px 8px}
   #view-shelf header h1{font-size:20px}
   #view-shelf header .sub{font-size:13px}
   #view-shelf.home-fit #shelfMain{padding:10px 14px 12px}
@@ -976,4 +992,82 @@ body.g-special #view-shelf .sec h2{color:#4A2F70}
   #view-shelf .tile .name{font-size:22px}
   #view-shelf .tile .code{font-size:16px}
   #view-shelf .tile{padding:14px 14px 12px;border-radius:22px}
+}
+
+/* ===== In-app vocab (grouped terms + flip cards) ===== */
+#view-shelf .vocab-tiles{
+  flex:1;min-height:0;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  grid-template-rows:repeat(4,1fr);
+  gap:12px;
+}
+#view-shelf .vocab-tile{
+  appearance:none;-webkit-appearance:none;
+  border:0;border-radius:22px;text-align:left;width:100%;
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;
+  padding:16px 16px 14px;min-height:0;
+  box-shadow:0 3px 10px #E8D8CC44;
+  font:inherit;cursor:pointer;color:inherit;
+}
+#view-shelf .vocab-tile .name{font-size:22px;font-weight:800;line-height:1.2}
+#view-shelf .vocab-tile .blurb{font-size:13px;font-weight:600;opacity:.82;margin-top:6px;line-height:1.35}
+#view-shelf .vocab-tile .meta{margin-top:auto;padding-top:10px}
+#view-shelf .vocab-tile.butter{background:#FFF0B3;color:#5A4A10}
+#view-shelf .vocab-tile.sky{background:#D7EEFF;color:#1E4A6E}
+#view-shelf .vocab-tile.mint{background:#D4F3EA;color:#1A5A48}
+#view-shelf .vocab-tile.pink{background:#FFD9E2;color:#6B2740}
+#view-shelf .vocab-tile.peach{background:#FFE0CC;color:#7A3D22}
+#view-shelf .vocab-tile.lavender{background:#E9DFF8;color:#4A2F70}
+#view-shelf .vocab-tile.mint2{background:#C8EEE3;color:#1A5A48}
+#view-shelf .vocab-tile.lilac{background:#E0D4F5;color:#4A2F70}
+
+#view-shelf .term-list{display:flex;flex-direction:column;gap:8px}
+#view-shelf .term-sec{font-size:13.5px;font-weight:700;color:#7A6A74;margin:10px 2px 2px}
+#view-shelf .term-sec:first-child{margin-top:0}
+#view-shelf .term-row{
+  background:#fff;border-radius:16px;padding:12px 14px;
+  box-shadow:0 2px 6px #E8D8CC33;
+}
+#view-shelf .term-row .en{font-size:17px;font-weight:800;color:#1E4A6E;line-height:1.3}
+#view-shelf .term-row .th{font-size:15px;font-weight:600;color:#5A4A58;margin-top:3px;line-height:1.35}
+
+#view-shelf .flash{
+  flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:8px 8px 12px;gap:16px;
+}
+#view-shelf .flash-card{
+  appearance:none;-webkit-appearance:none;
+  width:100%;max-width:560px;flex:1;min-height:220px;max-height:440px;
+  border:0;border-radius:28px;padding:28px 24px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:#D7EEFF;color:#1E4A6E;
+  box-shadow:0 6px 18px #E8D8CC55;
+  font:inherit;cursor:pointer;text-align:center;
+}
+#view-shelf .flash-card.back{background:#FFF0B3;color:#5A4A10}
+#view-shelf .flash-card .k{font-size:14px;font-weight:700;opacity:.75;margin-bottom:10px}
+#view-shelf .flash-card .w{font-size:32px;font-weight:800;line-height:1.35}
+#view-shelf .flash-card .hint{font-size:13px;font-weight:600;opacity:.7;margin-top:16px}
+#view-shelf .flash-nav{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%;max-width:560px}
+#view-shelf .flash-nav button{
+  min-height:44px;padding:8px 18px;border-radius:999px;font-weight:800;
+  background:#fff;color:#3A3040;box-shadow:0 2px 6px #E8D8CC33;
+}
+#view-shelf .flash-nav button.pri{background:#1E4A6E;color:#fff}
+#view-shelf .flash-prog{font-size:14px;font-weight:700;color:#7A6A74}
+
+#view-shelf .vocab-tools{display:flex;justify-content:flex-end;margin-bottom:10px}
+#view-shelf .vocab-tools .go-cards{
+  min-height:44px;padding:8px 16px;border-radius:999px;font-weight:800;
+  background:#D7EEFF;color:#1E4A6E;
+}
+
+@media (orientation:landscape){
+  #view-shelf .vocab-tiles{
+    grid-template-columns:1fr 1fr 1fr 1fr;
+    grid-template-rows:1fr 1fr;
+  }
+  #view-shelf .vocab-tile .name{font-size:20px}
+  #view-shelf .flash-card .w{font-size:28px}
 }

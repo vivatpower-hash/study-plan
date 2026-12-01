@@ -123,8 +123,8 @@
     "ล้มละลายและภาษีอากร": "g-bank",
   };
 
-  const VOCAB_HREF = "../";
   const VOCAB_COUNT = 314;
+  let vocabData = null;
   const PUB_IDS = ["const", "thammanun", "ago", "admin1", "admin2", "tort"];
   const SPECIAL_COURT_IDS = ["youth", "consumer"];
   const LABOR_IDS = ["labor", "labor_rel", "labor_court"];
@@ -301,6 +301,7 @@
     viewShelf.classList.toggle("home-fit", opts.home);
     document.body.classList.toggle("g-civil", opts.kind === "civil");
     document.body.classList.toggle("g-special", opts.kind === "special");
+    document.body.classList.toggle("g-vocab", opts.kind === "vocab");
   }
   function renderHome() {
     setShelfChrome({
@@ -320,7 +321,7 @@
       { kind: "crime", icon: "crime", name: "อาญา", code: "ป.อ.", blurb: "ประมวลกฎหมายอาญา", meta: badgeStars(sPao), go: "/pao" },
       { kind: "proc-cr", icon: "proc-cr", name: "วิอาญา", code: "ป.วิ.อ.", blurb: "วิธีพิจารณาความอาญา", meta: badgeStars(sPva), go: "/pva" },
       { kind: "special", icon: "special", name: "กม.พิเศษ", code: "", blurb: "พยาน · มหาชน · วิ.แขวง · ชำนัญพิเศษ", meta: badgeText(toThai(SPECIAL_IDS.length) + " เล่ม") + badgeStars(sSp), go: "/m/special" },
-      { kind: "vocab", icon: "vocab", name: "ศัพท์อังกฤษ", code: "EN", blurb: "คำศัพท์กฎหมายจากแผนสอบ", meta: badgeText(toThai(VOCAB_COUNT) + " คำ"), href: VOCAB_HREF },
+      { kind: "vocab", icon: "vocab", name: "ศัพท์อังกฤษ", code: "EN", blurb: "คำศัพท์กฎหมายจากแผนสอบ", meta: badgeText(toThai(VOCAB_COUNT) + " คำ"), go: "/m/vocab" },
     ];
     shelfMain.innerHTML =
       '<div class="tiles">' +
@@ -406,10 +407,187 @@
     shelfMain.innerHTML = `<div class="sub-scroll"><div class="areas">${areas}</div></div>`;
     bindMenuBooks();
   }
-  function renderShelf(menu) {
+  function renderShelf(menu, vocab) {
     if (menu === "civil") renderCivilMenu();
     else if (menu === "special") renderSpecialMenu();
+    else if (menu === "vocab") renderVocab(vocab || {});
     else renderHome();
+  }
+  function shelfBackPath() {
+    const r = parseHash();
+    if (r.view === "vocab" && r.cards && r.group) return "/m/vocab/" + r.group;
+    if (r.view === "vocab" && r.group) return "/m/vocab";
+    return "/";
+  }
+  function setThemeColor(hex) {
+    const el = $("themeColor") || document.querySelector('meta[name="theme-color"]');
+    if (el) el.setAttribute("content", hex);
+  }
+
+  async function loadVocab() {
+    if (vocabData) return vocabData;
+    const res = await fetch("data/vocab.json");
+    if (!res.ok) throw new Error("โหลดศัพท์อังกฤษไม่สำเร็จ");
+    vocabData = await res.json();
+    return vocabData;
+  }
+  function vocabGroup(id) {
+    const list = (vocabData && vocabData.groups) || [];
+    return list.find((g) => g.id === id) || null;
+  }
+  function renderVocab(opts) {
+    const groupId = opts.group || "";
+    const cards = !!opts.cards;
+    if (!vocabData) {
+      shelfMain.innerHTML = '<p class="muted" style="padding:24px;text-align:center">กำลังโหลดศัพท์…</p>';
+      return;
+    }
+    if (groupId) {
+      const g = vocabGroup(groupId);
+      if (!g) {
+        renderVocabHome();
+        return;
+      }
+      if (cards) renderVocabCards(g);
+      else renderVocabList(g);
+      return;
+    }
+    renderVocabHome();
+  }
+  function renderVocabHome() {
+    const groups = (vocabData && vocabData.groups) || [];
+    const total = (vocabData && vocabData.total) || VOCAB_COUNT;
+    setShelfChrome({
+      title: "ศัพท์อังกฤษ",
+      sub: "แยกเป็นกลุ่มให้ง่ายต่อการท่อง",
+      counts: toThai(total) + " คำ",
+      back: true,
+      home: true,
+      kind: "vocab",
+      docTitle: "ศัพท์อังกฤษ — ตัวบทกฎหมาย",
+    });
+    viewShelf.classList.add("home-fit");
+    shelfMain.innerHTML =
+      '<div class="vocab-tiles">' +
+      groups
+        .map((g) => {
+          return `<button type="button" class="vocab-tile ${escapeAttr(g.tone || "sky")}" data-go="/m/vocab/${escapeAttr(g.id)}" aria-label="${escapeAttr(g.title)}">
+            <div>
+              <div class="name">${escapeHtml(g.title)}</div>
+              <div class="blurb">${escapeHtml(g.blurb || "")}</div>
+            </div>
+            <div class="meta">${badgeText(toThai(g.count) + " คำ")}</div>
+          </button>`;
+        })
+        .join("") +
+      "</div>";
+    shelfMain.querySelectorAll("[data-go]").forEach((el) => {
+      el.addEventListener("click", () => navigate(el.dataset.go));
+    });
+  }
+  function groupedTerms(terms) {
+    const out = [];
+    let last = null;
+    for (const t of terms) {
+      const topic = t.topic || "";
+      if (topic !== last) {
+        out.push({ type: "h", topic });
+        last = topic;
+      }
+      out.push({ type: "t", term: t });
+    }
+    return out;
+  }
+  function renderVocabList(g) {
+    setShelfChrome({
+      title: g.title,
+      sub: g.blurb || "คำศัพท์ในกลุ่มนี้",
+      counts: toThai(g.terms.length) + " คำ",
+      back: true,
+      home: false,
+      kind: "vocab",
+      docTitle: g.title + " — ศัพท์อังกฤษ",
+    });
+    const rows = groupedTerms(g.terms)
+      .map((item) => {
+        if (item.type === "h") {
+          return `<div class="term-sec">${escapeHtml(item.topic)}</div>`;
+        }
+        const t = item.term;
+        return `<div class="term-row"><div class="en">${escapeHtml(t.en)}</div><div class="th">${escapeHtml(t.th)}</div></div>`;
+      })
+      .join("");
+    shelfMain.innerHTML = `<div class="sub-scroll">
+      <div class="vocab-tools"><button type="button" class="go-cards" data-go="/m/vocab/${escapeAttr(g.id)}/cards">ท่องบัตร</button></div>
+      <div class="term-list">${rows}</div>
+    </div>`;
+    shelfMain.querySelectorAll("[data-go]").forEach((el) => {
+      el.addEventListener("click", () => navigate(el.dataset.go));
+    });
+  }
+  function shuffleInPlace(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+  function renderVocabCards(g) {
+    setShelfChrome({
+      title: g.title,
+      sub: "แตะบัตรเพื่อกลับด้าน",
+      counts: toThai(g.terms.length) + " คำ",
+      back: true,
+      home: false,
+      kind: "vocab",
+      docTitle: "ท่องบัตร · " + g.title,
+    });
+    const deck = g.terms.map((x) => x);
+    let i = 0;
+    let flipped = false;
+    const paint = () => {
+      const t = deck[i];
+      if (!t) return;
+      const side = flipped ? "back" : "";
+      const label = flipped ? "ความหมาย" : "English";
+      const word = flipped ? t.th : t.en;
+      const hint = flipped ? "แตะเพื่อดูคำอังกฤษ" : "แตะเพื่อดูความหมาย";
+      $("flashCard").className = "flash-card " + side;
+      $("flashCard").innerHTML = `<div class="k">${label}</div><div class="w">${escapeHtml(word)}</div><div class="hint">${hint}</div>`;
+      $("flashProg").textContent = toThai(i + 1) + " / " + toThai(deck.length);
+    };
+    shelfMain.innerHTML = `<div class="flash">
+      <div class="flash-prog" id="flashProg"></div>
+      <button type="button" class="flash-card" id="flashCard" aria-label="กลับด้านบัตร"></button>
+      <div class="flash-nav">
+        <button type="button" id="flashPrev">ก่อนหน้า</button>
+        <button type="button" class="pri" id="flashNext">ถัดไป</button>
+        <button type="button" id="flashShuffle">สุ่ม</button>
+      </div>
+    </div>`;
+    $("flashCard").addEventListener("click", () => {
+      flipped = !flipped;
+      paint();
+    });
+    $("flashNext").addEventListener("click", () => {
+      i = (i + 1) % deck.length;
+      flipped = false;
+      paint();
+    });
+    $("flashPrev").addEventListener("click", () => {
+      i = (i - 1 + deck.length) % deck.length;
+      flipped = false;
+      paint();
+    });
+    $("flashShuffle").addEventListener("click", () => {
+      shuffleInPlace(deck);
+      i = 0;
+      flipped = false;
+      paint();
+    });
+    paint();
   }
   function readerBackPath(book) {
     if (!book) return "/";
@@ -425,6 +603,9 @@
     // / , /m/civil , /m/special , /pao , /pao/264 , /evidence/pva/226
     if (!parts.length) return { view: "shelf" };
     if (parts[0] === "m") {
+      if (parts[1] === "vocab") {
+        return { view: "vocab", group: parts[2] || "", cards: parts[3] === "cards" };
+      }
       const menu = parts[1] === "civil" || parts[1] === "special" ? parts[1] : "";
       return { view: "menu", menu: menu || "home" };
     }
@@ -467,6 +648,16 @@
       showShelf(r.menu || "home");
       return;
     }
+    if (r.view === "vocab") {
+      try {
+        await loadVocab();
+        showShelf("vocab", r);
+      } catch (e) {
+        toast(e.message || "โหลดศัพท์ไม่สำเร็จ");
+        showShelf("home");
+      }
+      return;
+    }
     try {
       const book = await loadBook(r.id);
       showReader(book, r);
@@ -476,13 +667,14 @@
     }
   }
 
-  function showShelf(menu) {
+  function showShelf(menu, vocab) {
     current = null;
     hideArtOffer();
     viewReader.hidden = true;
     viewShelf.hidden = false;
     document.body.classList.remove("ls");
-    renderShelf(menu || "home");
+    setThemeColor("#FFFCF9");
+    renderShelf(menu || "home", vocab);
   }
 
   /* ---------- reader ---------- */
@@ -491,6 +683,12 @@
     viewShelf.hidden = true;
     viewReader.hidden = false;
     document.body.classList.add("ls");
+    const theme = document.body.classList.contains("dark")
+      ? "#15171c"
+      : document.body.classList.contains("sepia")
+        ? "#3d3426"
+        : "#1f3a5f";
+    setThemeColor(theme);
     $("rdShort").textContent = book.short;
     $("rdSub").textContent =
       book.topicOf === "ppp"
@@ -1207,6 +1405,11 @@
     $("themeGroup").querySelectorAll("[data-theme]").forEach((b) => {
       b.classList.toggle("on", b.dataset.theme === name);
     });
+    if (document.body.classList.contains("ls")) {
+      setThemeColor(name === "dark" ? "#15171c" : name === "sepia" ? "#3d3426" : "#1f3a5f");
+    } else {
+      setThemeColor("#FFFCF9");
+    }
   }
 
   /* ---------- offline / SW ---------- */
@@ -1231,7 +1434,7 @@
   }
   async function prefetchAll() {
     if (!catalog) return;
-    const files = ["data/catalog.json"].concat(catalog.books.map((b) => "data/" + b.file));
+    const files = ["data/catalog.json", "data/plan_arts.json", "data/vocab.json"].concat(catalog.books.map((b) => "data/" + b.file));
     let done = 0;
     setStatus("", "กำลังเก็บในเครื่อง… ๐/" + toThai(files.length));
     // fetch through SW so they land in the cache
@@ -1275,7 +1478,7 @@
 
   /* ---------- events ---------- */
   $("btnBack").addEventListener("click", () => navigate(readerBackPath(current && current.book)));
-  $("shelfBack").addEventListener("click", () => navigate("/"));
+  $("shelfBack").addEventListener("click", () => navigate(shelfBackPath()));
   $("btnGoto").addEventListener("click", doGoto);
   $("gotoInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
