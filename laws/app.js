@@ -30,6 +30,7 @@
   const shelfStatus = $("shelfStatus");
 
   let catalog = null;
+  let planArts = null;
   const books = new Map();
   let current = null; // { book, id, code? }
   let activeArt = null;
@@ -96,7 +97,88 @@
     const res = await fetch("data/catalog.json");
     if (!res.ok) throw new Error("โหลดชั้นหนังสือไม่สำเร็จ");
     catalog = await res.json();
+    try {
+      const pr = await fetch("data/plan_arts.json");
+      if (pr.ok) planArts = await pr.json();
+    } catch (e) {
+      planArts = null;
+    }
     return catalog;
+  }
+
+  const GROUP_CLASS = {
+    "อาญา": "g-crime",
+    "แพ่ง": "g-civil",
+    "พยานหลักฐาน": "g-evidence",
+    "กฎหมายมหาชน": "g-public",
+    "ศาลชำนัญพิเศษ": "g-special",
+    "แรงงาน": "g-labor",
+    "ทรัพย์สินทางปัญญาและการค้าระหว่างประเทศ": "g-ip",
+    "ล้มละลายและภาษีอากร": "g-bank",
+  };
+
+  function planEntry(bookId) {
+    return (planArts && planArts.books && planArts.books[bookId]) || null;
+  }
+  function planCount(bookId) {
+    const e = planEntry(bookId);
+    return e && e.count ? e.count : 0;
+  }
+  function planKeySet(book) {
+    const e = planEntry(book.id);
+    if (!e || !e.keys) return new Set();
+    if (book.id === "evidence") {
+      return new Set(e.keys.map((x) => (x.code || "") + ":" + x.key));
+    }
+    return new Set(e.keys);
+  }
+  function artInPlan(book, art) {
+    if (!art || art.type !== "article" || art.pending) return false;
+    const set = planKeySet(book);
+    if (book.id === "evidence") return set.has((art.code || "") + ":" + art.key);
+    return set.has(art.key);
+  }
+
+  const ITEM_MARK = /^(\([0-9๐-๙]+(?:\/[0-9๐-๙]+)?\))\s*/;
+  const SUFFIX_KEEP = "ทวิ|ตรี|จัตวา|เบญจ|สัตต|อัฏฐ|นว|ทศ";
+  let thaiSegmenter = null;
+  try {
+    if (typeof Intl !== "undefined" && Intl.Segmenter) {
+      thaiSegmenter = new Intl.Segmenter("th", { granularity: "word" });
+    }
+  } catch (e) {
+    thaiSegmenter = null;
+  }
+  function formatThaiText(text) {
+    if (!text) return "";
+    let s = String(text).replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000\t ]+/g, " ").trim();
+    if (thaiSegmenter) {
+      let out = "";
+      for (const part of thaiSegmenter.segment(s)) {
+        out += part.segment;
+        if (part.isWordLike) out += "\u200B";
+      }
+      s = out;
+    }
+    const num = "([0-9๐-๙]+(?:\/[0-9๐-๙]+)?(?:\\s*(?:" + SUFFIX_KEEP + "))?)";
+    s = s.replace(new RegExp("มาตรา\\u200B?\\s+\\u200B?" + num, "g"), "มาตรา\u00A0$1");
+    s = s.replace(new RegExp("ม\\.\\u200B?\\s*\\u200B?" + num, "g"), "ม.\u00A0$1");
+    s = s.replace(/([0-9๐-๙]+)\u200B?\/\u200B?([0-9๐-๙]+)/g, "$1/$2");
+    s = s.replace(new RegExp("([0-9๐-๙]+)\u200B?(" + SUFFIX_KEEP + ")", "g"), "$1$2");
+    return s;
+  }
+  function renderPara(text, isItem, leadHtml) {
+    const raw = String(text || "");
+    if (isItem) {
+      const m = raw.match(ITEM_MARK);
+      if (m) {
+        const rest = formatThaiText(raw.slice(m[0].length));
+        return `<p class="ind"><span class="mk">${escapeHtml(m[1])}</span><span class="it">${leadHtml || ""}${escapeHtml(rest)}</span></p>`;
+      }
+    }
+    const body = escapeHtml(formatThaiText(raw));
+    if (leadHtml) return `<p><span class="h">${leadHtml}</span> ${body}</p>`;
+    return `<p>${body}</p>`;
   }
   async function loadBook(id) {
     if (books.has(id)) return books.get(id);
@@ -119,13 +201,17 @@
           .map((id) => {
             const b = byId[id];
             if (!b) return "";
-            return `<button type="button" class="nbk ${escapeAttr(b.spine)}" data-book="${escapeAttr(b.id)}" aria-label="${escapeAttr(b.short)}">
+            const gc = GROUP_CLASS[g.title] || GROUP_CLASS[g.id] || "";
+            const pc = planCount(b.id);
+            const planTag = pc ? `<span class="tag plan">★ ${escapeHtml(toThai(pc))}</span>` : "";
+            return `<button type="button" class="nbk ${escapeAttr(b.spine)} ${gc}" data-book="${escapeAttr(b.id)}" aria-label="${escapeAttr(b.short)}">
               <div class="spine"></div>
               <div class="body">
                 <div class="nt">${escapeHtml(b.short)}</div>
                 <div class="ns">${escapeHtml(b.subtitle || b.title)}</div>
                 <div class="foot">
                   <span class="tag navy">${b.compiled ? "รวมเล่ม" : "ตัวบท"}</span>
+                  ${planTag}
                   <span class="muted">${escapeHtml(b.edition || "")}</span>
                 </div>
               </div>
@@ -353,22 +439,25 @@
           : "";
         parts.push(`<div class="${cls}" id="${escapeAttr(b.id)}">${escapeHtml(label)}${flag}</div>`);
       } else if (b.type === "article") {
+        const inPlan = artInPlan(book, b);
+        const star = inPlan ? `<span class="plan-star" title="มาตราในแผนการท่อง">★</span>` : "";
         const paras = (b.paras || [])
           .map((p, i) => {
             const t = typeof p === "string" ? p : p.t;
             const ind = typeof p === "object" && p.ind;
             if (i === 0) {
-              return `<p${ind ? ' class="ind"' : ""}><span class="h">${escapeHtml(b.label)}</span> ${escapeHtml(t)}</p>`;
+              if (ind) return renderPara(t, true, star + escapeHtml(b.label) + " ");
+              return `<p><span class="h">${star}${escapeHtml(b.label)}</span> ${escapeHtml(formatThaiText(t))}</p>`;
             }
-            return `<p${ind ? ' class="ind"' : ""}>${escapeHtml(t)}</p>`;
+            return renderPara(t, ind, "");
           })
           .join("");
         const flag = b.pendingFlag
           ? `<div class="pending-flag">${escapeHtml(b.pendingFlag)} <button type="button" class="pending-jump" data-jump="pending-amd11">ดูพระราชบัญญัติแก้ไข</button></div>`
           : "";
-        parts.push(`<div class="artblock" id="${escapeAttr(b.id)}" data-art="${escapeAttr(b.id)}">${flag}${paras}</div>`);
+        parts.push(`<div class="artblock${inPlan ? " in-plan" : ""}" id="${escapeAttr(b.id)}" data-art="${escapeAttr(b.id)}">${flag}${paras}</div>`);
       } else if (b.type === "preamble" || b.type === "note") {
-        const paras = (b.paras || []).map((p) => `<p>${escapeHtml(typeof p === "string" ? p : p.t)}</p>`).join("");
+        const paras = (b.paras || []).map((p) => `<p>${escapeHtml(formatThaiText(typeof p === "string" ? p : p.t))}</p>`).join("");
         parts.push(`<div class="artblock" id="${escapeAttr(b.id)}"><p><span class="h">${escapeHtml(b.label || "")}</span></p>${paras}</div>`);
       }
     }
@@ -436,13 +525,62 @@
 
   /* ---------- side pane (TOC / bookmarks) ---------- */
   function renderSide() {
-    $("sideTitle").textContent = sideMode === "bm" ? "คั่นหน้า" : "สารบัญ";
+    const nPlan = current ? planCount(current.book.id) : 0;
+    if ($("tabPlan")) {
+      $("tabPlan").hidden = nPlan === 0;
+      $("tabPlan").textContent = nPlan ? "ในแผน" : "ในแผน";
+    }
+    $("sideTitle").textContent =
+      sideMode === "bm" ? "คั่นหน้า" : sideMode === "plan" ? "มาตราในแผน (" + toThai(nPlan) + ")" : "สารบัญ";
     $("tabToc").classList.toggle("on", sideMode === "toc");
     $("tabBm").classList.toggle("on", sideMode === "bm");
+    if ($("tabPlan")) $("tabPlan").classList.toggle("on", sideMode === "plan");
     if (sideMode === "bm") renderBookmarks();
+    else if (sideMode === "plan") renderPlanList();
     else renderToc();
   }
+  function renderPlanList() {
+    $("sideBody").scrollTop = 0;
+    const book = current.book;
+    const entry = planEntry(book.id);
+    const items = [];
+    if (book.id === "evidence" && entry && entry.keys) {
+      for (const x of entry.keys) {
+        const art = book.blocks.find((b) => b.type === "article" && b.code === x.code && b.key === x.key);
+        if (art) items.push(art);
+      }
+    } else if (entry && entry.keys) {
+      for (const k of entry.keys) {
+        const id = book.articles && book.articles[k];
+        const art = id ? blockById(book, id) : null;
+        if (art) items.push(art);
+      }
+    }
+    if (!items.length) {
+      $("sideBody").innerHTML = `<div class="side-empty">ไม่มีมาตราในแผนการท่องสำหรับเล่มนี้</div>`;
+      return;
+    }
+    $("sideBody").innerHTML = items
+      .map((art) => {
+        const short = art.codeShort || (art.code ? art.code : "");
+        return `<button type="button" class="bm-item plan" data-jump="${escapeAttr(art.id)}"><div class="mn">★ ${escapeHtml(short ? short + " " : "")}${escapeHtml(art.label)}</div><div class="wh">${escapeHtml(pathLabel(art) || "มาตราในแผนการท่อง")}</div></button>`;
+      })
+      .join("");
+    $("sideBody").querySelectorAll("[data-jump]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const b = blockById(current.book, el.getAttribute("data-jump"));
+        if (b && b.type === "article") selectArt(b, true);
+        else scrollToArt(el.getAttribute("data-jump"), false);
+        closeTocIfNarrow();
+      });
+    });
+  }
+  function tocArtInPlan(book, a) {
+    const fake = { type: "article", key: a.key, code: a.code || null, pending: false };
+    return artInPlan(book, fake);
+  }
   function renderToc() {
+    $("sideBody").scrollTop = 0;
     const book = current.book;
     const bits = [];
     for (const item of book.toc || []) {
@@ -459,7 +597,7 @@
           `<div class="arts">${item.arts
             .map(
               (a) =>
-                `<span class="art" data-jump="${escapeAttr(a.id)}" title="${escapeAttr((a.code ? a.code + " " : "") + "มาตรา " + a.display)}">ม.${escapeHtml(a.display)}</span>`
+                `<span class="art${tocArtInPlan(book, a) ? " in-plan" : ""}" data-jump="${escapeAttr(a.id)}" title="${escapeAttr((a.code ? a.code + " " : "") + "มาตรา " + a.display)}">${tocArtInPlan(book, a) ? "★ " : ""}ม.${escapeHtml(a.display)}</span>`
             )
             .join("")}</div>`
         );
@@ -489,6 +627,7 @@
     }
   }
   function renderBookmarks() {
+    $("sideBody").scrollTop = 0;
     const list = (loadBookmarks()[current.book.id] || []);
     if (!list.length) {
       $("sideBody").innerHTML = `<div class="side-empty">ยังไม่มีคั่นหน้าในเล่มนี้<br>แตะริบบิ้นมุมหน้าเมื่ออยู่ที่มาตราที่ต้องการ</div>`;
@@ -719,6 +858,14 @@
   $("btnCloseSearch").addEventListener("click", closeSearch);
   $("tabToc").addEventListener("click", () => {
     sideMode = "toc";
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      $("sidePane").classList.add("open");
+      localStorage.setItem(TOC_KEY, "1");
+    }
+    renderSide();
+  });
+  $("tabPlan").addEventListener("click", () => {
+    sideMode = "plan";
     if (window.matchMedia("(max-width: 900px)").matches) {
       $("sidePane").classList.add("open");
       localStorage.setItem(TOC_KEY, "1");
