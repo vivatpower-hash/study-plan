@@ -1,6 +1,7 @@
 <!doctype html><html lang="th"><head><meta charset="utf-8">
 <link rel="apple-touch-icon" sizes="180x180" href="icon.png"><meta name="theme-color" content="#1f3a5f"><meta name="format-detection" content="telephone=no">
 <link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
@@ -313,5 +314,6 @@ function carryGroups(s,withApp){const M={};const put=(d,lab,t,x)=>{(M[d]||(M[d]=
 function carryHTML(G){return G.map(g=>`<div class=cgrp><div class=cgh>📌 ${esc(g.lab)} <span class=cgc>เสร็จ ${g.L.filter(o=>subOn(o.t,o.x.k)).length}/${g.L.length}</span></div>`+g.L.map(o=>siHTML(o.t,o.x,1)).join('')+'</div>').join('')}
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>view(b.dataset.v));view('today');
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});}
 (function(){const n=document.querySelector('nav');if(!n||!window.visualViewport)return;const pin=function(){const vv=visualViewport,g=innerHeight-(vv.height+vv.offsetTop);n.style.bottom=(g>0?g:0)+'px'};visualViewport.addEventListener('resize',pin);visualViewport.addEventListener('scroll',pin);addEventListener('resize',pin);pin()})();
 </script></body></html>

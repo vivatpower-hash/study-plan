@@ -1,0 +1,14 @@
+{
+  "name": "แผนอ่านสอบ ผู้ช่วยผู้พิพากษา + อัยการผู้ช่วย",
+  "short_name": "แผนสอบ",
+  "description": "แผนอ่านสอบ ผช.+อัยการ เก็บติ๊กในเครื่องนี้",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1f3a5f",
+  "theme_color": "#1f3a5f",
+  "lang": "th",
+  "icons": [
+    { "src": "icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}
