@@ -1,0 +1,19 @@
+{
+  "id": "/study-plan/practice/",
+  "name": "ฝึกทำข้อสอบเก่า",
+  "short_name": "ฝึกข้อสอบ",
+  "description": "ฝึกเขียนตอบข้อสอบเก่าด้วย Pencil จับเวลา แล้วเทียบธง ข้อมูลอยู่ในเครื่องนี้เท่านั้น",
+  "start_url": "/study-plan/practice/",
+  "scope": "/study-plan/practice/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FFF8F2",
+  "theme_color": "#FFFCF9",
+  "lang": "th",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

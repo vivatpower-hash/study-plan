@@ -1,0 +1,711 @@
+/* ฝึกทำข้อสอบเก่า — all data lives in this device's IndexedDB. The site ships no questions. */
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const TH = '๐๑๒๓๔๕๖๗๘๙';
+const th = s => String(s).replace(/[0-9]/g, d => TH[d]);
+const ar = s => String(s == null ? '' : s).replace(/[๐-๙]/g, ch => String(TH.indexOf(ch)));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mmss = sec => { sec = Math.max(0, Math.floor(sec)); return th(String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0')); };
+const EXAM_ORDER = ['ผู้ช่วยผู้พิพากษา', 'อัยการผู้ช่วย', 'เนติ'];
+const EXAM_SHORT = { 'ผู้ช่วยผู้พิพากษา': 'ผช.', 'อัยการผู้ช่วย': 'อัยการ', 'เนติ': 'เนติ' };
+const norm = s => ar(s).replace(/\s+/g, ' ').trim();
+const keyOf = o => [o.exam, o.sanam, o.year, o.subject, o.no].map(norm).join('|');
+const baseKey = id => String(id).split('#')[0];
+
+function toast(msg, ms) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, ms || 2400);
+}
+function dialog(title, bodyHtml, buttons) {
+  return new Promise(res => {
+    $('mTitle').textContent = title; $('mBody').innerHTML = bodyHtml || '';
+    const box = $('mBtns'); box.innerHTML = '';
+    buttons.forEach(b => {
+      const el = document.createElement('button');
+      el.className = 'pill ' + (b.cls || 'gray'); el.textContent = b.label;
+      el.onclick = () => { $('modal').hidden = true; res(b.v); };
+      box.appendChild(el);
+    });
+    $('modal').hidden = false;
+    dialog._res = res;
+  });
+}
+function show(view) {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === view));
+}
+let persisted = false;
+function askPersist() { if (!persisted && navigator.storage && navigator.storage.persist) { persisted = true; navigator.storage.persist().catch(() => {}); } }
+
+/* ---------- Pencil / gesture guards (laws-app lessons) ---------- */
+function stylusTouchFrom(e) {
+  const l = e.touches || [];
+  for (let i = 0; i < l.length; i++) if (l[i].touchType === 'stylus') return l[i];
+  const c = e.changedTouches || [];
+  for (let i = 0; i < c.length; i++) if (c[i].touchType === 'stylus') return c[i];
+  return null;
+}
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+document.addEventListener('selectstart', e => {
+  if (!e.target.closest || !e.target.closest('input,textarea,.qbody')) e.preventDefault();
+});
+document.addEventListener('dblclick', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); }, { passive: false });
+
+/* =====================================================================
+   PICKER
+   ===================================================================== */
+const S = { qs: [], drafts: new Set(), sel: null, f: { subj: 'all', model: false, done: 'all' }, minutes: 25 };
+const MIN_CYCLE = [25, 30, 20, 15, 0];
+
+async function loadAll() {
+  S.qs = await DB.all('questions');
+  S.drafts = new Set((await DB.all('drafts')).map(d => d.qid));
+  renderPicker();
+}
+function subjects() {
+  const set = new Set(S.qs.map(q => q.subject).filter(Boolean));
+  const pref = ['แพ่ง', 'อาญา', 'วิ.แพ่ง', 'วิ.อาญา', 'พยาน'];
+  return [...set].sort((a, b) => ((pref.indexOf(a) + 1 || 99) - (pref.indexOf(b) + 1 || 99)) || a.localeCompare(b, 'th'));
+}
+function filtered() {
+  return S.qs.filter(q => (S.f.subj === 'all' || q.subject === S.f.subj)
+    && (!S.f.model || q.is_model)
+    && (S.f.done === 'all' || (S.f.done === 'done' ? q.done : !q.done)));
+}
+function groupKey(q) { return [q.exam || 'อื่น ๆ', q.sanam || '', q.year || ''].join('|'); }
+function cmpQ(a, b) {
+  const ea = EXAM_ORDER.indexOf(a.exam), eb = EXAM_ORDER.indexOf(b.exam);
+  return ((ea < 0 ? 9 : ea) - (eb < 0 ? 9 : eb))
+    || (Number(ar(b.year)) || 0) - (Number(ar(a.year)) || 0)
+    || String(a.sanam || '').localeCompare(String(b.sanam || ''), 'th')
+    || (Number(ar(a.no)) || 0) - (Number(ar(b.no)) || 0)
+    || String(a.subject || '').localeCompare(String(b.subject || ''), 'th');
+}
+function renderPicker() {
+  // subject chips
+  const sc = $('subjChips'); sc.innerHTML = '';
+  ['all', ...subjects()].forEach(s => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (S.f.subj === s ? ' on' : '');
+    b.textContent = s === 'all' ? 'ทุกวิชา' : s;
+    b.onclick = () => { S.f.subj = s; saveFilter(); renderPicker(); };
+    sc.appendChild(b);
+  });
+  $('fModel').classList.toggle('on', S.f.model);
+  document.querySelectorAll('#fDone button').forEach(b => b.classList.toggle('on', b.dataset.v === S.f.done));
+  const doneN = S.qs.filter(q => q.done).length;
+  $('pickSub').textContent = S.qs.length
+    ? `ในเครื่อง ${th(S.qs.length)} ข้อ · ทำแล้ว ${th(doneN)} · แบบหลัก ${th(S.qs.filter(q => q.is_model).length)}`
+    : 'เลือกข้อ · เขียน · จับเวลา · เทียบธง';
+
+  const list = $('pickList'); list.innerHTML = '';
+  if (!S.qs.length) {
+    list.innerHTML = `<div class="empty"><h2>ยังไม่มีข้อสอบในเครื่องนี้</h2>
+      <div>ถ่ายโจทย์แบบหลักจากหนังสือ หรือนำเข้าไฟล์คลังข้อสอบส่วนตัว<br><span class="muted">แอปนี้ไม่มีโจทย์หรือธงติดมา ข้อมูลทั้งหมดอยู่ในเครื่องนี้เท่านั้น</span></div>
+      <div class="row"><button class="pill pink big" data-act="cap">+ ถ่ายโจทย์</button><button class="pill mint big" data-act="imp">นำเข้าไฟล์</button></div></div>`;
+    list.querySelector('[data-act=cap]').onclick = () => openCapture(null);
+    list.querySelector('[data-act=imp]').onclick = () => $('importFile').click();
+    updateBar(); return;
+  }
+  const qs = filtered().sort(cmpQ);
+  if (!qs.length) { list.innerHTML = '<div class="empty"><h2>ไม่มีข้อที่ตรงกับตัวกรอง</h2></div>'; updateBar(); return; }
+  let cur = null, grid = null;
+  for (const q of qs) {
+    const gk = groupKey(q);
+    if (gk !== cur) {
+      cur = gk;
+      const g = document.createElement('div'); g.className = 'grp';
+      const n = qs.filter(x => groupKey(x) === gk);
+      g.innerHTML = `<h2>${esc(q.exam || 'อื่น ๆ')} · ${esc(q.sanam || '-')}${q.year ? ' · ' + th(esc(q.year)) : ''} <small>${th(n.filter(x => x.done).length)}/${th(n.length)} ข้อ</small></h2>`;
+      grid = document.createElement('div'); grid.className = 'cards'; g.appendChild(grid); list.appendChild(g);
+    }
+    grid.appendChild(card(q));
+  }
+  updateBar();
+}
+function card(q) {
+  const el = document.createElement('div');
+  el.className = 'qc' + (S.sel === q.id ? ' sel' : ''); el.dataset.id = q.id;
+  const snip = (q.question_text || '').replace(/\s+/g, ' ').slice(0, 160);
+  const imgs = (q.images || []).length;
+  const draft = S.drafts.has(q.id);
+  el.innerHTML = `<div class="t"><span class="no">ข้อ ${th(esc(q.no || '-'))}</span>${q.subject ? `<span class="sj">${esc(q.subject)}</span>` : ''}${q.is_model ? '<span title="แบบหลัก">★</span>' : ''}<span class="st">${q.done ? '✅' : draft ? '✏️' : ''}</span></div>
+    ${q.pattern ? `<div class="pat">แบบ: ${esc(q.pattern)}</div>` : ''}
+    <div class="sn">${snip ? th(esc(snip)) : `<i class="muted">โจทย์เป็นภาพ ${th(imgs)} หน้า</i>`}</div>
+    <div class="ft">${q.done ? `<span class="ok">ทำแล้ว ${th(q.attempts || 1)} ครั้ง${q.last_secs ? ' · ล่าสุด ' + mmss(q.last_secs) : ''}</span>` : draft ? '<span>มีร่างค้างไว้</span>' : '<span>ยังไม่ทำ</span>'}
+    <button class="ed">แก้ไข</button></div>`;
+  el.onclick = e => {
+    if (e.target.closest('.ed')) { e.stopPropagation(); openCapture(q); return; }
+    if (S.sel === q.id) { openPractice(q.id); return; }
+    S.sel = q.id;
+    document.querySelectorAll('.qc.sel').forEach(x => x.classList.remove('sel'));
+    el.classList.add('sel'); updateBar();
+  };
+  return el;
+}
+function qLabel(q) { return `${EXAM_SHORT[q.exam] || q.exam || ''} ${q.sanam || ''} ${q.year ? th(q.year) : ''} · ${q.subject || ''} ข้อ ${th(q.no || '-')}`.replace(/\s+/g, ' ').trim(); }
+function updateBar() {
+  const q = S.qs.find(x => x.id === S.sel);
+  $('pickBar').hidden = !q;
+  if (q) $('pickSel').textContent = (q.is_model ? '★ ' : '') + qLabel(q);
+  $('timeChip').textContent = S.minutes ? `⏱ ${th(S.minutes)} นาที` : '⏱ ไม่จับเวลา (นับขึ้น)';
+}
+function saveFilter() { DB.meta('filter', S.f); }
+$('fModel').onclick = () => { S.f.model = !S.f.model; saveFilter(); renderPicker(); };
+document.querySelectorAll('#fDone button').forEach(b => b.onclick = () => { S.f.done = b.dataset.v; saveFilter(); renderPicker(); });
+$('timeChip').onclick = () => { S.minutes = MIN_CYCLE[(MIN_CYCLE.indexOf(S.minutes) + 1) % MIN_CYCLE.length]; DB.meta('minutes', S.minutes); updateBar(); };
+$('startBtn').onclick = () => S.sel && openPractice(S.sel);
+$('captureBtn').onclick = () => openCapture(null);
+$('importBtn').onclick = () => $('importFile').click();
+
+/* =====================================================================
+   IMAGES
+   ===================================================================== */
+const urlCache = new Map();
+/* images are stored as ArrayBuffer (works in Safari private mode too) */
+const imgBlob = r => r.blob || new Blob([r.buf], { type: r.type || 'image/jpeg' });
+const imgRec = async blob => ({ buf: await blob.arrayBuffer(), type: blob.type || 'image/jpeg', at: Date.now() });
+async function imgURL(id) {
+  if (urlCache.has(id)) return urlCache.get(id);
+  const r = await DB.get('images', id);
+  if (!r) return null;
+  const u = URL.createObjectURL(imgBlob(r)); urlCache.set(id, u); return u;
+}
+function loadImgEl(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+/* draw part [y0,y1] (fractions) of an image into a canvas */
+async function cropCanvas(src, y0, y1) {
+  const img = await loadImgEl(src);
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const sy = Math.round(H * y0), sh = Math.max(1, Math.round(H * (y1 - y0)));
+  const s = Math.min(1, 1400 / W);
+  const c = document.createElement('canvas'); c.className = 'qimg';
+  c.width = Math.round(W * s); c.height = Math.round(sh * s);
+  c.getContext('2d').drawImage(img, 0, sy, W, sh, 0, 0, c.width, c.height);
+  return c;
+}
+async function appendImages(box, q, want) {
+  for (const im of (q.images || [])) {
+    let y0 = 0, y1 = 1;
+    if (want === 'q') { if (im.role === 'flag') continue; y0 = im.startY || 0; if (im.role === 'both') y1 = im.splitY || 1; }
+    else { if (im.role === 'q') continue; if (im.role === 'both') y0 = im.splitY || 0; y1 = im.endY || 1; }
+    if (y1 - y0 < 0.02) continue;
+    const u = await imgURL(im.img); if (!u) continue;
+    try { box.appendChild(await cropCanvas(u, y0, y1)); } catch (e) { /* skip */ }
+  }
+}
+
+/* =====================================================================
+   PRACTICE
+   ===================================================================== */
+const P = { q: null, ink: null, pages: [], cur: 0, t: null, tab: 'q', revealed: false, fold: false, saveT: 0 };
+function ink() {
+  if (P.ink) return P.ink;
+  const paper = $('paper');
+  P.ink = new InkSurface(paper, $('inkCommitted'), $('inkLive'));
+  P.ink.setTool({ tool: 'pen', width: 0.5 });
+  P.ink.onChange = () => { P.pages[P.cur] = { strokes: P.ink.getStrokes().slice(), paperW: P.ink.paperW }; queueSaveDraft(); updateUndo(); };
+  // Pencil: stop iOS from turning stylus touches into scroll / selection / magnifier.
+  const stack = $('paperStack');
+  const guard = e => { if (stylusTouchFrom(e)) e.preventDefault(); };
+  stack.addEventListener('touchstart', guard, { passive: false });
+  stack.addEventListener('touchmove', guard, { passive: false });
+  stack.addEventListener('contextmenu', e => e.preventDefault());
+  if (window.ResizeObserver) new ResizeObserver(() => { if ($('vPrac').classList.contains('on')) P.ink.resize(); }).observe(paper);
+  return P.ink;
+}
+function updateUndo() { $('undoBtn').disabled = !(P.ink && P.ink.canUndo()); }
+
+async function openPractice(id) {
+  const q = await DB.get('questions', id);
+  if (!q) { toast('ไม่พบข้อนี้'); return; }
+  P.q = q; S.sel = id;
+  const d = await DB.get('drafts', id);
+  if (d) {
+    P.pages = d.pages && d.pages.length ? d.pages : [{ strokes: [] }];
+    P.t = d.timer; P.revealed = !!d.revealed;
+  } else {
+    P.pages = [{ strokes: [] }];
+    P.t = { state: 'idle', acc: 0, since: 0, limit: S.minutes * 60 };
+    P.revealed = false;
+  }
+  P.cur = 0; P.tab = P.revealed ? 'f' : 'q'; P.fold = false;
+  $('pracTitle').textContent = qLabel(q);
+  $('pracSub').textContent = [q.is_model ? '★ แบบหลัก' : '', q.pattern ? 'แบบ: ' + q.pattern : '', (q.topic || []).join(', '), q.done ? `เคยทำ ${th(q.attempts || 1)} ครั้ง` : ''].filter(Boolean).join(' · ') || 'เขียนตอบบนกระดาษเส้น';
+  show('vPrac');
+  DB.meta('openQ', id);
+  const k = ink();
+  requestAnimationFrame(() => { k.resize(); loadPage(0); });
+  renderTimer(); renderPane(); renderPages(); renderPracBar();
+}
+function loadPage(i) {
+  P.cur = i;
+  const pg = P.pages[i] || { strokes: [] };
+  P.ink.setStrokes(pg.strokes || [], pg.paperW);
+  $('paperStack').scrollTop = 0;
+  renderPages(); updateUndo();
+}
+function renderPages() {
+  const box = $('pages'); box.innerHTML = '<span class="lbl">หน้า</span>';
+  P.pages.forEach((_, i) => {
+    const b = document.createElement('button'); b.textContent = th(i + 1);
+    b.className = i === P.cur ? 'on' : ''; b.onclick = () => loadPage(i); box.appendChild(b);
+  });
+  const add = document.createElement('button'); add.className = 'add'; add.textContent = '+';
+  add.onclick = () => { P.pages.push({ strokes: [] }); loadPage(P.pages.length - 1); queueSaveDraft(); };
+  box.appendChild(add);
+}
+document.querySelectorAll('.tools .tool[data-tool]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tools .tool[data-tool]').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  ink().setTool({ tool: b.dataset.tool, width: b.dataset.w ? Number(b.dataset.w) : undefined });
+});
+$('undoBtn').onclick = () => { ink().undo(); };
+
+/* timer */
+const elapsed = () => P.t.acc + (P.t.state === 'running' ? (Date.now() - P.t.since) / 1000 : 0);
+function renderTimer() {
+  if (!P.t) return;
+  const el = elapsed(), lim = P.t.limit, box = $('timer');
+  let txt, over = false;
+  if (lim > 0) { const rem = lim - el; if (rem >= 0) txt = mmss(Math.ceil(rem - 1e-6)); else { over = true; txt = '+' + mmss(-rem); } }
+  else txt = mmss(el);
+  $('tVal').textContent = txt;
+  box.classList.toggle('over', over);
+  box.classList.toggle('paused', P.t.state === 'paused');
+  box.classList.toggle('done', P.t.state === 'stopped' && !over);
+  const st = P.t.state;
+  $('tPlay').textContent = st === 'running' ? '❚❚ พัก' : st === 'paused' ? '▶ ต่อ' : '▶ เริ่ม';
+  $('tPlay').disabled = st === 'stopped';
+  $('tStop').disabled = st === 'stopped';
+  document.querySelector('#timer .tbtns').hidden = st === 'stopped';
+}
+setInterval(() => { if ($('vPrac').classList.contains('on') && P.t && P.t.state === 'running') renderTimer(); }, 250);
+$('tPlay').onclick = () => {
+  const t = P.t;
+  if (t.state === 'running') { t.acc = elapsed(); t.state = 'paused'; }
+  else if (t.state !== 'stopped') { t.since = Date.now(); t.state = 'running'; }
+  renderTimer(); saveDraft();
+};
+$('tStop').onclick = async () => {
+  const t = P.t;
+  if (t.state === 'idle' && !P.pages.some(p => (p.strokes || []).length)) {
+    const v = await dialog('ยังไม่ได้เริ่มเขียน', 'หยุดเลยเพื่อดูธงหรือไม่? (หยุดแล้วจับเวลาต่อไม่ได้)', [{ label: 'ยกเลิก', v: 0 }, { label: 'หยุดและดูธง', v: 1, cls: 'yel' }]);
+    if (!v) return;
+  }
+  t.acc = elapsed(); t.state = 'stopped';
+  renderTimer(); renderPracBar(); renderPane(); saveDraft();
+};
+function resultText() {
+  const el = elapsed(), lim = P.t.limit;
+  if (lim > 0 && el > lim) return { cls: 'over', s: `ใช้เวลา ${mmss(el)} · เกิน +${mmss(el - lim)}` };
+  return { cls: 'ok', s: `ใช้เวลา ${mmss(el)}${lim ? ' · ทันเวลา' : ''}` };
+}
+function renderPracBar() {
+  const stopped = P.t.state === 'stopped';
+  const hint = $('pracHint');
+  if (stopped) { const r = resultText(); hint.className = 'res ' + r.cls; hint.textContent = r.s; }
+  else { hint.className = 'hint'; hint.textContent = 'เขียนด้วย Pencil · นิ้วเลื่อนหน้า · ธงเปิดได้หลังกดหยุด'; }
+  const rb = $('revealBtn');
+  rb.disabled = !stopped;
+  rb.textContent = stopped ? (P.tab === 'f' && !P.fold ? '📄 ดูโจทย์' : '🏳 ดูธง') : '🔒 กดดูธง (หลังหยุดเวลา)';
+  $('finishBtn').hidden = !stopped;
+}
+$('revealBtn').onclick = () => {
+  if (P.t.state !== 'stopped') return;
+  const toFlag = !(P.tab === 'f' && !P.fold);
+  P.tab = toFlag ? 'f' : 'q'; P.fold = false; if (toFlag) P.revealed = true;
+  renderPane(); renderPracBar(); saveDraft();
+};
+document.querySelectorAll('#qTabs button').forEach(b => b.onclick = () => {
+  if (b.dataset.t === 'f' && P.t.state !== 'stopped') { toast('กด ■ หยุดเวลาก่อน จึงดูธงได้'); return; }
+  P.tab = b.dataset.t; if (P.tab === 'f') P.revealed = true;
+  renderPane(); renderPracBar();
+});
+$('qFold').onclick = () => { P.fold = true; renderPane(); renderPracBar(); };
+$('qRail').onclick = () => { P.fold = false; renderPane(); renderPracBar(); };
+
+async function renderPane() {
+  const q = P.q, pane = $('qpane'), body = $('qBody');
+  const stopped = P.t.state === 'stopped';
+  pane.classList.toggle('fold-on', P.fold);
+  pane.classList.toggle('flag-open', P.tab === 'f' && stopped);
+  $('qRail').textContent = P.tab === 'f' && stopped ? '› ธง' : '› โจทย์';
+  const ft = $('flagTab');
+  ft.classList.toggle('locked', !stopped); ft.classList.toggle('f', stopped);
+  ft.textContent = stopped ? 'ธง' : '🔒 ธง';
+  document.querySelectorAll('#qTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === P.tab));
+  const token = (renderPane._n = (renderPane._n || 0) + 1);
+  body.innerHTML = ''; body.scrollTop = 0;
+  if (P.tab === 'q' || !stopped) {
+    const m = document.createElement('div'); m.className = 'meta'; m.textContent = qLabel(q) + (q.topic && q.topic.length ? ' · ' + q.topic.join(', ') : '');
+    body.appendChild(m);
+    if (q.question_text) { const t = document.createElement('div'); t.textContent = q.question_text; body.appendChild(t); }
+    const ib = document.createElement('div'); body.appendChild(ib);
+    const nImg = (q.images || []).filter(im => im.role !== 'flag').length;
+    if (q.question_text && nImg) {
+      // text is OCR (may have slips): original page photo on demand
+      const tg = document.createElement('button'); tg.className = 'pill gray imgtoggle';
+      tg.textContent = `ดูภาพต้นฉบับ (${th(nImg)})`;
+      tg.onclick = async () => { tg.remove(); await appendImages(ib, q, 'q'); };
+      ib.appendChild(tg);
+    } else await appendImages(ib, q, 'q');
+    if (token !== renderPane._n) return;
+    if (!q.question_text && !ib.childNodes.length) body.insertAdjacentHTML('beforeend', '<div class="lockbox">ไม่มีข้อความโจทย์ — กด “แก้ไข” ในหน้าเลือกข้อเพื่อเพิ่ม</div>');
+    if (P.tab === 'f' && !stopped) body.insertAdjacentHTML('beforeend', '<div class="lockbox">🔒 ธงซ่อนอยู่ · กด ■ หยุดเวลาก่อน</div>');
+    return;
+  }
+  // flag tab (only after stop)
+  const hasFlagImgs = (q.images || []).some(im => im.role !== 'q');
+  if (q.flag_text) { const f = document.createElement('div'); f.className = 'flagbox'; f.textContent = q.flag_text; body.appendChild(f); }
+  if (hasFlagImgs) {
+    const ib = document.createElement('div'); body.appendChild(ib);
+    if (q.flag_text) { const tg = document.createElement('button'); tg.className = 'pill gray imgtoggle'; tg.textContent = 'ดูภาพธงต้นฉบับ'; tg.onclick = async () => { tg.remove(); await appendImages(ib, q, 'f'); }; ib.appendChild(tg); }
+    else { await appendImages(ib, q, 'f'); if (token !== renderPane._n) return; }
+  }
+  const link = q.flag_url || q.source_url;
+  if (!q.flag_text && !hasFlagImgs) {
+    if (link) {
+      body.insertAdjacentHTML('beforeend', `<div class="srcbox"><b>ข้อนี้ไม่มีธงเก็บไว้ในเครื่อง</b><br>เปิดหน้าต้นทางเพื่อเทียบธง${q.source_name ? '<br><span class="muted">' + esc(q.source_name) + '</span>' : ''}${q.has_thong_at_source === false ? '<br><span class="muted">(ต้นทางอาจไม่มีธง)</span>' : ''}<br><a class="pill green" href="${esc(link)}" target="_blank" rel="noopener noreferrer">เปิดหน้าต้นทาง ↗</a></div>`);
+    } else body.insertAdjacentHTML('beforeend', '<div class="lockbox">ยังไม่มีธงสำหรับข้อนี้ — เพิ่มได้ที่ “แก้ไข”</div>');
+  } else if (link) {
+    body.insertAdjacentHTML('beforeend', `<div style="margin-top:10px;white-space:normal"><a class="pill gray" href="${esc(link)}" target="_blank" rel="noopener noreferrer">หน้าต้นทาง ↗</a></div>`);
+  }
+}
+
+/* drafts */
+function queueSaveDraft() { clearTimeout(P.saveT); P.saveT = setTimeout(saveDraft, 400); }
+async function saveDraft() {
+  if (!P.q) return;
+  clearTimeout(P.saveT);
+  if (P.ink && P.pages[P.cur] !== undefined) P.pages[P.cur] = { strokes: P.ink.getStrokes().slice(), paperW: P.ink.paperW };
+  const t = Object.assign({}, P.t);
+  await DB.put('drafts', { qid: P.q.id, pages: P.pages, timer: t, revealed: P.revealed, at: Date.now() });
+  S.drafts.add(P.q.id); askPersist();
+}
+$('pracBack').onclick = async () => {
+  await saveDraft(); DB.meta('openQ', null); P.q = null;
+  show('vPick'); await loadAll();
+};
+$('finishBtn').onclick = async () => {
+  await saveDraft();
+  const q = P.q, secs = Math.round(elapsed());
+  await DB.put('attempts', { qid: q.id, at: Date.now(), secs, limit: P.t.limit, over: P.t.limit > 0 && secs > P.t.limit, pages: P.pages });
+  q.done = true; q.attempts = (q.attempts || 0) + 1; q.last_secs = secs; q.last_at = Date.now();
+  await DB.put('questions', q);
+  await DB.del('drafts', q.id); S.drafts.delete(q.id);
+  DB.meta('openQ', null); P.q = null;
+  toast('บันทึกแล้ว ✓ ' + resultText().s);
+  show('vPick'); await loadAll();
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden && P.q) saveDraft(); });
+window.addEventListener('pagehide', () => { if (P.q) saveDraft(); });
+
+/* =====================================================================
+   CAPTURE / EDIT
+   ===================================================================== */
+const C = { edit: null, pages: [], lines: null, at: null, conf: null, touched: new Set(), model: true };
+const F = { exam: 'fExam', sanam: 'fSanam', year: 'fYear', subject: 'fSubj', no: 'fNo', topic: 'fTopic', pattern: 'fPattern', url: 'fUrl', q: 'tQ', f: 'tF' };
+Object.entries(F).forEach(([k, id]) => $(id).addEventListener('input', () => { C.touched.add(k); $(id).classList.remove('need'); }));
+$('fExam').addEventListener('change', () => { C.touched.add('exam'); $('fExam').classList.remove('need'); });
+$('fModel2').onclick = () => { C.model = !C.model; $('fModel2').classList.toggle('on', C.model); };
+
+async function openCapture(q) {
+  C.edit = q ? q.id : null; C.pages = []; C.lines = null; C.at = null; C.conf = null; C.touched = new Set();
+  $('capTitle').textContent = q ? 'แก้ไขข้อ' : 'ถ่ายโจทย์เข้าคลัง';
+  $('capDelete').hidden = !q;
+  Object.values(F).forEach(id => { $(id).value = ''; $(id).classList.remove('need'); });
+  if (q) {
+    $('fExam').value = q.exam || ''; $('fSanam').value = q.sanam || ''; $('fYear').value = q.year || '';
+    $('fSubj').value = q.subject || ''; $('fNo').value = q.no || ''; $('fTopic').value = (q.topic || []).join(', ');
+    $('fPattern').value = q.pattern || ''; $('fUrl').value = q.flag_url || q.source_url || '';
+    $('tQ').value = q.question_text || ''; $('tF').value = q.flag_text || '';
+    C.model = !!q.is_model;
+    for (const im of (q.images || [])) {
+      const r = await DB.get('images', im.img);
+      if (r) C.pages.push({ imgId: im.img, blob: imgBlob(r), role: im.role, splitY: im.splitY || null, startY: im.startY || null, endY: im.endY || null });
+    }
+    ['exam', 'sanam', 'year', 'subject', 'no', 'q', 'f'].forEach(k => C.touched.add(k));
+  } else {
+    const last = (await DB.meta('lastCap')) || {};
+    if (last.exam && [...$('fExam').options].some(o => o.value === last.exam)) $('fExam').value = last.exam;
+    $('fSanam').value = last.sanam || ''; $('fYear').value = last.year || ''; $('fSubj').value = last.subject || '';
+    if (last.no && /^\d+$/.test(ar(last.no))) $('fNo').value = String(Number(ar(last.no)) + 1);
+    C.model = true;
+  }
+  $('fModel2').classList.toggle('on', C.model);
+  $('ocrProg').hidden = true; $('splitInfo').innerHTML = '';
+  renderThumbs(); show('vCap');
+}
+const ROLE_LBL = { q: 'โจทย์', both: 'โจทย์ + ธง', flag: 'ธง' };
+function renderThumbs() {
+  const box = $('thumbs'); box.innerHTML = '';
+  C.pages.forEach((p, i) => {
+    if (!p.url) p.url = URL.createObjectURL(p.blob);
+    const d = document.createElement('div'); d.className = 'th';
+    d.innerHTML = `<img src="${p.url}" alt=""><span class="pg">หน้า ${th(i + 1)}</span>${p.role === 'both' && p.splitY ? `<div class="splitline" style="top:${(p.splitY * 100).toFixed(1)}%"></div>` : ''}${p.startY ? `<div class="splitline st" style="top:${(p.startY * 100).toFixed(1)}%"></div>` : ''}${p.endY ? `<div class="splitline en" style="top:${(p.endY * 100).toFixed(1)}%"></div>` : ''}<button class="x" aria-label="ลบภาพ">×</button><button class="role">${ROLE_LBL[p.role]} ⇄</button>`;
+    d.querySelector('.x').onclick = () => { C.pages.splice(i, 1); C.lines = null; C.at = null; renderThumbs(); $('splitInfo').innerHTML = ''; };
+    d.querySelector('.role').onclick = () => {
+      p.role = p.role === 'q' ? 'both' : p.role === 'both' ? 'flag' : 'q';
+      if (p.role === 'both' && !p.splitY) p.splitY = 0.5;
+      if (p.role === 'q') p.endY = null; if (p.role === 'flag') p.startY = null;
+      renderThumbs();
+    };
+    box.appendChild(d);
+  });
+  $('ocrBtn').disabled = !C.pages.length;
+}
+async function addFiles(files) {
+  for (const f of files) {
+    try { const s = await OCR.storedCopy(f); C.pages.push({ blob: s.blob, role: C.pages.length ? 'flag' : 'q', splitY: null }); }
+    catch (e) { toast('เปิดรูปไม่ได้'); }
+  }
+  C.lines = null; C.at = null;
+  renderThumbs();
+  $('splitInfo').innerHTML = C.pages.length ? '<span class="muted">กด “อ่านข้อความ” เพื่อแยกโจทย์/ธงอัตโนมัติ หรือกด “เก็บเฉพาะภาพ”</span>' : '';
+}
+$('camFile').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+$('picFile').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+
+$('ocrBtn').onclick = async () => {
+  if (!C.pages.length) return;
+  if (!window.Tesseract) { toast('ตัวอ่านข้อความยังโหลดไม่เสร็จ ลองใหม่อีกครั้ง'); return; }
+  const btn = $('ocrBtn'); btn.disabled = true;
+  $('ocrProg').hidden = false; $('ocrBar').style.width = '2%';
+  $('ocrMsg').textContent = 'กำลังเตรียมตัวอ่านภาษาไทย (ครั้งแรกใช้เวลาสักครู่)…';
+  const t0 = performance.now();
+  try {
+    const r = await OCR.recognizePages(C.pages.map(p => p.blob), (frac, k, status) => {
+      if (frac < 0) { $('ocrMsg').textContent = 'กำลังโหลดโมเดลภาษาไทย…'; return; }
+      $('ocrBar').style.width = Math.round(frac * 100) + '%';
+      $('ocrMsg').textContent = `อ่านหน้า ${th(k + 1)}/${th(C.pages.length)} · ${th(Math.round(frac * 100))}%`;
+    });
+    C.lines = r.pages; C.conf = r.confidence;
+    $('ocrBar').style.width = '100%';
+    $('ocrMsg').textContent = `อ่านเสร็จ ${th(((performance.now() - t0) / 1000).toFixed(1))} วินาที · อ่านในเครื่องนี้ ไม่ได้อัปโหลด`;
+    const g = OCR.guessMeta(C.lines);
+    const setIf = (k, id, v) => { if (v && !C.touched.has(k)) $(id).value = v; };
+    setIf('exam', 'fExam', g.exam); setIf('sanam', 'fSanam', g.sanam); setIf('year', 'fYear', g.year);
+    setIf('subject', 'fSubj', g.subject); setIf('no', 'fNo', g.no);
+    C.at = OCR.split(C.lines);
+    applySplit();
+    window.__ocrResult = { guess: g, at: C.at, conf: C.conf, pages: C.lines.map(p => p.length), qLen: $('tQ').value.length, fLen: $('tF').value.length };
+  } catch (e) {
+    console.error(e);
+    $('ocrMsg').textContent = 'อ่านข้อความไม่สำเร็จ — ใช้ “เก็บเฉพาะภาพ” ได้';
+    window.__ocrResult = { error: String(e) };
+  } finally { btn.disabled = false; }
+};
+function applySplit() {
+  const info = $('splitInfo');
+  const no = ar($('fNo').value);
+  if (C.at) {
+    const { p, i } = C.at, line = C.lines[p][i];
+    const t = OCR.textsFromSplit(C.lines, C.at, no);
+    C.pages.forEach((pg, k) => {
+      if (k < p) pg.role = 'q';
+      else if (k > p) pg.role = 'flag';
+      else if (line.y0 < 0.05) pg.role = 'flag';
+      else { pg.role = 'both'; pg.splitY = Math.max(0.02, line.y0 - 0.005); }
+      pg.startY = t.start && t.start.p === k && t.start.y > 0.03 && pg.role !== 'flag' ? Math.max(0, t.start.y - 0.01) : null;
+      pg.endY = t.stop && t.stop.p === k && pg.role !== 'q' ? Math.max(0.02, t.stop.y - 0.005) : null;
+    });
+    if (!C.touched.has('q')) $('tQ').value = t.q;
+    if (!C.touched.has('f')) $('tF').value = t.f;
+    info.innerHTML = `<span class="ok">✓ พบ “ธงคำตอบ” ที่หน้า ${th(p + 1)} บรรทัด ${th(i + 1)}</span> · ความมั่นใจ OCR ~${th(C.conf || 0)}% · ตรวจ/แก้ข้อความก่อนบันทึก <button class="pill gray" id="pickLine">เปลี่ยนจุดแยก</button>`;
+  } else {
+    const t = OCR.textsFromSplit(C.lines, null, no);
+    C.pages.forEach((pg, k) => { pg.role = 'q'; pg.splitY = null; pg.endY = null; pg.startY = t.start && t.start.p === k && t.start.y > 0.03 ? Math.max(0, t.start.y - 0.01) : null; });
+    if (!C.touched.has('q')) $('tQ').value = t.q;
+    info.innerHTML = `<span class="warn">ไม่พบคำว่า “ธงคำตอบ”</span> — ตอนนี้ใส่ทั้งหมดเป็นโจทย์ <button class="pill yel" id="pickLine">แตะบรรทัดที่ธงเริ่ม</button>`;
+  }
+  $('pickLine').onclick = pickSplitLine;
+  renderThumbs();
+}
+async function pickSplitLine() {
+  if (!C.lines) return;
+  let html = '<div class="muted">แตะบรรทัดแรกของธงคำตอบ</div><div class="linepick">';
+  C.lines.forEach((ls, p) => {
+    html += `<div class="pgh">หน้า ${th(p + 1)}</div>`;
+    ls.forEach((l, i) => { html += `<button data-p="${p}" data-i="${i}">${esc(OCR.fixThai(l.text)).slice(0, 90) || '…'}</button>`; });
+  });
+  html += '</div>';
+  const pr = dialog('เลือกจุดเริ่มธง', html, [{ label: 'ไม่มีธงในภาพ', v: 'none', cls: 'lav' }, { label: 'ยกเลิก', v: null }]);
+  $('mBody').querySelectorAll('.linepick button').forEach(b => b.onclick = () => {
+    $('modal').hidden = true; dialog._res({ p: +b.dataset.p, i: +b.dataset.i });
+  });
+  const v = await pr;
+  if (!v) return;
+  C.touched.delete('q'); C.touched.delete('f');
+  if (v === 'none') { C.at = null; $('tF').value = ''; applySplit(); $('splitInfo').innerHTML = '<span class="ok">ทุกหน้าเป็นโจทย์ (ไม่มีธงในภาพ)</span> <button class="pill gray" id="pickLine">เปลี่ยนจุดแยก</button>'; $('pickLine').onclick = pickSplitLine; return; }
+  C.at = v; applySplit();
+}
+
+function readForm() {
+  return {
+    exam: $('fExam').value.trim(), sanam: norm($('fSanam').value), year: norm($('fYear').value),
+    subject: norm($('fSubj').value), no: norm($('fNo').value),
+    topic: $('fTopic').value.split(/[,،]/).map(s => s.trim()).filter(Boolean),
+    pattern: $('fPattern').value.trim(), url: $('fUrl').value.trim(),
+    q: OCR.fixThai($('tQ').value).trim(), f: OCR.fixThai($('tF').value).trim(),
+  };
+}
+async function saveCapture(imgOnly) {
+  const v = readForm();
+  let bad = false;
+  if (!v.exam) { $('fExam').classList.add('need'); bad = true; }
+  if (!v.sanam) { $('fSanam').classList.add('need'); bad = true; }
+  if (bad) { toast('กรอก “การสอบ” และ “สนาม” ก่อน'); return; }
+  if (imgOnly && !C.pages.length) { toast('ยังไม่มีภาพ'); return; }
+  if (!imgOnly && !v.q && !C.pages.length) { toast('ยังไม่มีโจทย์ — ถ่ายภาพหรือพิมพ์ข้อความ'); return; }
+  const key = keyOf(v);
+  const all = await DB.all('questions');
+  const same = all.filter(x => baseKey(x.id) === key && x.id !== C.edit);
+  let id = C.edit && baseKey(C.edit) === key ? C.edit : key;
+  let old = C.edit ? all.find(x => x.id === C.edit) : null;
+  if (same.length) {
+    const ch = await dialog('มีข้อนี้อยู่แล้ว', `<b>${esc(qLabel(Object.assign({}, v)))}</b><br>มีในเครื่องแล้ว ${th(same.length)} รายการ จะทำอย่างไร?`,
+      [{ label: 'ยกเลิก', v: null }, { label: 'เก็บทั้งสอง', v: 'both', cls: 'lav' }, { label: 'แทนที่ของเดิม', v: 'replace', cls: 'red' }]);
+    if (!ch) return;
+    if (ch === 'replace') { id = same[0].id; const tgt = same[0]; await removeImages(tgt, C.pages.map(p => p.imgId)); old = old || tgt; if (C.edit && C.edit !== id) await DB.del('questions', C.edit); }
+    else { let n = 2; const ids = new Set(all.map(x => x.id)); while (ids.has(key + '#' + n)) n++; id = key + '#' + n; }
+  }
+  // store images
+  const images = [];
+  for (const p of C.pages) {
+    if (!p.imgId) p.imgId = await DB.put('images', await imgRec(p.blob));
+    images.push({ img: p.imgId, role: p.role, splitY: p.role === 'both' ? p.splitY : null, startY: p.startY || null, endY: p.endY || null });
+  }
+  if (C.edit && old && old.id === C.edit) await removeImages(old, images.map(i => i.img));
+  const keep = old && (old.id === id || old.id === C.edit) ? old : null;
+  const rec = {
+    id, exam: v.exam, sanam: v.sanam, year: v.year, subject: v.subject, no: v.no, topic: v.topic,
+    is_model: C.model, pattern: v.pattern,
+    question_text: imgOnly ? '' : v.q, flag_text: imgOnly ? '' : v.f,
+    flag_url: v.url || (keep && keep.flag_url) || '', source_url: v.url || (keep && keep.source_url) || '',
+    source_name: keep ? keep.source_name || '' : '', has_thong_at_source: keep ? keep.has_thong_at_source : undefined,
+    images, origin: keep ? keep.origin || 'capture' : 'capture',
+    done: keep ? !!keep.done : false, attempts: keep ? keep.attempts || 0 : 0, last_secs: keep ? keep.last_secs : undefined,
+    created: keep ? keep.created || Date.now() : Date.now(), updated: Date.now(),
+  };
+  await DB.put('questions', rec);
+  if (C.edit && C.edit !== id) await DB.del('questions', C.edit);
+  if (!C.edit) await DB.meta('lastCap', { exam: v.exam, sanam: v.sanam, year: v.year, subject: v.subject, no: v.no });
+  askPersist();
+  S.sel = id;
+  toast(C.edit ? 'บันทึกการแก้ไขแล้ว' : 'เพิ่มเข้าคลังแล้ว ✓');
+  C.pages.forEach(p => p.url && URL.revokeObjectURL(p.url));
+  show('vPick'); await loadAll();
+}
+async function removeImages(q, keepIds) {
+  for (const im of (q.images || [])) if (!keepIds.includes(im.img)) { await DB.del('images', im.img); urlCache.delete(im.img); }
+}
+const safeSave = async imgOnly => { try { await saveCapture(imgOnly); } catch (e) { console.error(e); toast('บันทึกไม่สำเร็จ: ' + (e && e.message || e), 5000); } };
+$('capSave').onclick = () => safeSave(false);
+$('capImgOnly').onclick = () => safeSave(true);
+$('capCancel').onclick = $('capBack').onclick = () => { show('vPick'); loadAll(); };
+$('capDelete').onclick = async () => {
+  const q = await DB.get('questions', C.edit); if (!q) return;
+  const ok = await dialog('ลบข้อนี้?', esc(qLabel(q)) + '<br>ภาพ ร่าง และประวัติการทำของข้อนี้จะถูกลบจากเครื่อง', [{ label: 'ยกเลิก', v: 0 }, { label: 'ลบ', v: 1, cls: 'red' }]);
+  if (!ok) return;
+  await removeImages(q, []);
+  await DB.del('questions', q.id); await DB.del('drafts', q.id);
+  for (const a of await DB.byIndex('attempts', 'qid', q.id)) await DB.del('attempts', a.id);
+  if (S.sel === q.id) S.sel = null;
+  toast('ลบแล้ว'); show('vPick'); loadAll();
+};
+
+/* =====================================================================
+   IMPORT (JSON / CSV) — private file, stays on this device
+   ===================================================================== */
+function parseCSV(text) {
+  const rows = []; let row = [], f = '', q = false;
+  text = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  const head = rows.shift() || [];
+  return rows.filter(r => r.some(x => x)).map(r => Object.fromEntries(head.map((h, i) => [h.trim(), r[i] || ''])));
+}
+const SUBJ_MAP = { 'วิแพ่ง': 'วิ.แพ่ง', 'วิอาญา': 'วิ.อาญา' };
+function fromCSVRow(r) {
+  let sanam = r.sanam || '';
+  if (r.exam === 'เนติ' && r.session) sanam = (r.session + ' ' + sanam).trim();
+  return {
+    exam: r.exam, sanam, year: r.year, subject: SUBJ_MAP[r.subject] || r.subject, no: r.q_no || r.no,
+    topic: (r.topic || '').split(/[;,|]/).map(s => s.trim()).filter(Boolean),
+    question_text: r.question_text, flag_text: r.flag_text || '', source_url: r.url || r.source_url || '', flag_url: r.url || '',
+    source_name: r.source_name || '', note: r.note || '', has_thong_at_source: r.has_thong ? r.has_thong === 'y' : undefined,
+  };
+}
+function normItem(it) {
+  const o = {
+    exam: norm(it.exam), sanam: norm(it.sanam != null ? it.sanam : it['สนาม']), year: norm(it.year),
+    subject: norm(SUBJ_MAP[it.subject] || it.subject), no: norm(it.no), topic: Array.isArray(it.topic) ? it.topic : (it.topic ? [String(it.topic)] : []),
+    question_text: OCR.fixThai(it.question_text || '').trim(), flag_text: OCR.fixThai(it.flag_text || '').trim(),
+    source_url: it.source_url || '', flag_url: it.flag_url || it.source_url || '', source_name: it.source_name || '',
+    note: it.note || '', has_thong_at_source: it.has_thong_at_source, is_model: !!it.is_model, pattern: it.pattern || '',
+    images: [], origin: 'import', done: false, attempts: 0, created: Date.now(), updated: Date.now(),
+  };
+  o.id = keyOf(o);
+  return o;
+}
+$('importFile').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  let items = [];
+  try {
+    const text = await file.text();
+    if (/\.csv$/i.test(file.name) || /^\uFEFF?[a-z_]+,/.test(text)) items = parseCSV(text).filter(r => (r.question_text || '').trim()).map(fromCSVRow);
+    else { const d = JSON.parse(text); items = Array.isArray(d) ? d : (d.items || []); }
+  } catch (err) { toast('อ่านไฟล์ไม่ได้: ' + err.message, 4000); return; }
+  items = items.filter(x => x && (x.question_text || x.flag_text)).map(normItem).filter(x => x.exam);
+  if (!items.length) { toast('ไม่พบข้อที่มีข้อความโจทย์ในไฟล์', 3500); return; }
+  const all = await DB.all('questions'); const have = new Map(all.map(x => [x.id, x]));
+  const clash = items.filter(x => have.has(x.id));
+  let mode = 'skip';
+  if (clash.length) {
+    mode = await dialog('นำเข้าข้อสอบ', `ไฟล์มี ${th(items.length)} ข้อ · ซ้ำกับที่มีอยู่ ${th(clash.length)} ข้อ<br><span class="muted">ซ้ำ = การสอบ + สนาม + ปี + วิชา + ข้อ ตรงกัน</span>`,
+      [{ label: 'ยกเลิก', v: null }, { label: 'ข้ามข้อที่ซ้ำ', v: 'skip', cls: 'mint' }, { label: 'เก็บทั้งสอง', v: 'both', cls: 'lav' }, { label: 'แทนที่', v: 'replace', cls: 'red' }]);
+    if (!mode) return;
+  }
+  const ids = new Set(all.map(x => x.id)); const out = []; let skipped = 0;
+  for (const it of items) {
+    if (ids.has(it.id)) {
+      if (mode === 'skip') { skipped++; continue; }
+      if (mode === 'replace') {
+        const o = have.get(it.id);
+        if (o) Object.assign(it, { done: o.done, attempts: o.attempts, last_secs: o.last_secs, is_model: o.is_model || it.is_model, pattern: o.pattern || it.pattern, created: o.created });
+      } else { let n = 2; while (ids.has(it.id + '#' + n)) n++; it.id = it.id + '#' + n; }
+    }
+    ids.add(it.id); out.push(it);
+  }
+  await DB.putMany('questions', out); askPersist();
+  toast(`นำเข้าแล้ว ${th(out.length)} ข้อ${skipped ? ' · ข้าม ' + th(skipped) : ''}`, 3500);
+  window.__importResult = { added: out.length, skipped };
+  loadAll();
+};
+
+/* =====================================================================
+   BOOT
+   ===================================================================== */
+(async () => {
+  try {
+    const f = await DB.meta('filter'); if (f) S.f = Object.assign(S.f, f);
+    const m = await DB.meta('minutes'); if (m != null) S.minutes = m;
+    await loadAll();
+    const open = await DB.meta('openQ');
+    if (open && await DB.get('questions', open)) openPractice(open);
+  } catch (e) { console.error(e); toast('เปิดฐานข้อมูลในเครื่องไม่ได้', 4000); }
+  window.__ready = true;
+})();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+window.__app = { P, S, C, loadAll, openPractice };
+})();

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ฝึกข้อสอบ">
+<meta name="theme-color" content="#FFFCF9">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="ฝึกเขียนตอบข้อสอบเก่า จับเวลา แล้วเทียบธง · ข้อมูลอยู่ในเครื่องนี้เท่านั้น">
+<title>ฝึกทำข้อสอบเก่า</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/Sarabun-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/Sarabun-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+<!-- ============ 1. PICKER ============ -->
+<section id="vPick" class="view on">
+  <header class="hdr">
+    <a class="back" href="../" id="homeBtn">‹ เมนูหลัก</a>
+    <div class="ttl"><h1>ฝึกทำข้อสอบเก่า</h1><div class="sub" id="pickSub">เลือกข้อ · เขียน · จับเวลา · เทียบธง</div></div>
+    <div class="hbtns">
+      <button class="pill mint" id="importBtn">นำเข้า</button>
+      <button class="pill pink big" id="captureBtn">+ ถ่ายโจทย์</button>
+    </div>
+  </header>
+  <div class="filters">
+    <div class="chips" id="subjChips"></div>
+    <div class="frow">
+      <button class="chip star" id="fModel">★ แบบหลัก</button>
+      <div class="seg" id="fDone">
+        <button data-v="all" class="on">ทั้งหมด</button>
+        <button data-v="todo">ยังไม่ทำ</button>
+        <button data-v="done">ทำแล้ว</button>
+      </div>
+    </div>
+  </div>
+  <main class="scroll" id="pickList"></main>
+  <footer class="pickbar" id="pickBar" hidden>
+    <div class="sel" id="pickSel"></div>
+    <button class="chip timechip" id="timeChip">⏱ ๒๕ นาที</button>
+    <button class="pill blue big" id="startBtn">เริ่มทำข้อนี้ ›</button>
+  </footer>
+  <input type="file" id="importFile" accept=".json,.csv,application/json,text/csv" hidden>
+</section>
+
+<!-- ============ 2. PRACTICE ============ -->
+<section id="vPrac" class="view">
+  <header class="hdr">
+    <button class="back" id="pracBack">‹ เลือกข้อ</button>
+    <div class="ttl"><h1 id="pracTitle"></h1><div class="sub" id="pracSub"></div></div>
+    <div class="timer" id="timer">
+      <div class="tval" id="tVal">๒๕:๐๐</div>
+      <div class="tbtns">
+        <button class="tb" id="tPlay" aria-label="เริ่ม/พัก">▶ เริ่ม</button>
+        <button class="tb stop" id="tStop" aria-label="หยุด">■ หยุด</button>
+      </div>
+    </div>
+  </header>
+  <main class="prac" id="pracMain">
+    <aside class="qpane" id="qpane">
+      <div class="qhead">
+        <div class="tabs" id="qTabs">
+          <button data-t="q" class="on">โจทย์</button>
+          <button data-t="f" id="flagTab" class="locked">🔒 ธง</button>
+        </div>
+        <button class="fold" id="qFold" aria-label="ย่อ/ขยายโจทย์">‹</button>
+      </div>
+      <div class="qbody scroll" id="qBody"></div>
+      <button class="qrail" id="qRail">› โจทย์</button>
+    </aside>
+    <section class="writer">
+      <div class="tools">
+        <button class="tool on" data-tool="pen" data-w="0.5">ปากกา ๐.๕</button>
+        <button class="tool" data-tool="pen" data-w="0.7">ปากกา ๐.๗</button>
+        <button class="tool" data-tool="eraser">ยางลบ</button>
+        <button class="tool" id="undoBtn">↶ ย้อน</button>
+        <div class="pages" id="pages"></div>
+      </div>
+      <div class="paper" id="paper">
+        <div class="paper-stack" id="paperStack">
+          <div class="paper-bg"><div class="margin"></div></div>
+          <canvas id="inkCommitted"></canvas>
+          <canvas id="inkLive"></canvas>
+        </div>
+      </div>
+      <div class="pracbar">
+        <div class="hint" id="pracHint">เขียนด้วย Pencil · นิ้วเลื่อนหน้า</div>
+        <button class="pill yel big" id="revealBtn" disabled>🔒 กดดูธง (หลังหยุดเวลา)</button>
+        <button class="pill green big" id="finishBtn" hidden>✓ บันทึกว่าทำแล้ว</button>
+      </div>
+    </section>
+  </main>
+</section>
+
+<!-- ============ 3. CAPTURE / EDIT ============ -->
+<section id="vCap" class="view">
+  <header class="hdr">
+    <button class="back" id="capBack">‹ เลือกข้อ</button>
+    <div class="ttl"><h1 id="capTitle">ถ่ายโจทย์เข้าคลัง</h1><div class="sub">ภาพและข้อความเก็บในเครื่องนี้เท่านั้น · ไม่อัปโหลด</div></div>
+    <div class="hbtns"><button class="pill red" id="capDelete" hidden>ลบข้อนี้</button></div>
+  </header>
+  <main class="cap scroll">
+    <div class="capcol">
+      <div class="card">
+        <div class="ch">ภาพหน้าหนังสือ <span class="muted">(ถ่ายได้หลายหน้า)</span></div>
+        <div class="thumbs" id="thumbs"></div>
+        <div class="row">
+          <label class="pill pink"><input type="file" id="camFile" accept="image/*" capture="environment" hidden>📷 ถ่ายภาพ</label>
+          <label class="pill blue"><input type="file" id="picFile" accept="image/*" multiple hidden>🖼 เลือกจากคลังรูป</label>
+        </div>
+        <div class="row">
+          <button class="pill mint big" id="ocrBtn" disabled>อ่านข้อความ (OCR ในเครื่อง)</button>
+        </div>
+        <div class="prog" id="ocrProg" hidden><div class="bar"><i id="ocrBar"></i></div><span id="ocrMsg"></span></div>
+        <div class="split" id="splitInfo"></div>
+      </div>
+    </div>
+    <div class="capcol">
+      <div class="card">
+        <div class="grid">
+          <label>การสอบ *<select id="fExam"><option value="">— เลือก —</option><option>ผู้ช่วยผู้พิพากษา</option><option>อัยการผู้ช่วย</option><option>เนติ</option><option>อื่น ๆ</option></select></label>
+          <label>สนาม *<input id="fSanam" list="sanamList" placeholder="สนามใหญ่ / สนามเล็ก / สนามจิ๋ว / ภาค 1"></label>
+          <label>ปี (พ.ศ.)<input id="fYear" inputmode="numeric" placeholder="2557"></label>
+          <label>วิชา<input id="fSubj" list="subjList" placeholder="แพ่ง / อาญา / วิ.แพ่ง"></label>
+          <label>ข้อ<input id="fNo" inputmode="numeric" placeholder="1"></label>
+          <label>หัวข้อ<input id="fTopic" placeholder="เช่น ละเมิด, ฟ้องซ้อน"></label>
+        </div>
+        <datalist id="sanamList"><option>สนามใหญ่</option><option>สนามเล็ก</option><option>สนามจิ๋ว</option><option>ภาค 1</option><option>ภาค 2</option></datalist>
+        <datalist id="subjList"><option>แพ่ง</option><option>อาญา</option><option>วิ.แพ่ง</option><option>วิ.อาญา</option><option>พยาน</option><option>ล้มละลาย</option><option>ธรรมนูญศาล</option></datalist>
+        <div class="row model">
+          <button class="chip star on" id="fModel2">★ แบบหลัก</button>
+          <input id="fPattern" placeholder="รูปแบบการตอบ (ไม่บังคับ) เช่น หลัก → ข้อเท็จจริง → สรุป">
+        </div>
+      </div>
+      <div class="card">
+        <div class="ch">โจทย์</div>
+        <textarea id="tQ" rows="7" placeholder="ข้อความโจทย์ (แก้ไขได้) — ว่างไว้ได้ถ้าเก็บเฉพาะภาพ"></textarea>
+        <div class="ch">ธงคำตอบ <span class="muted">(ซ่อนจนกว่าจะหยุดเวลา)</span></div>
+        <textarea id="tF" rows="6" placeholder="ข้อความธง (แก้ไขได้)"></textarea>
+        <label class="lnk">ลิงก์ต้นทาง (ถ้ามี)<input id="fUrl" placeholder="https://..."></label>
+      </div>
+    </div>
+  </main>
+  <footer class="capbar">
+    <button class="pill gray" id="capCancel">ยกเลิก</button>
+    <button class="pill lav" id="capImgOnly">เก็บเฉพาะภาพ</button>
+    <button class="pill blue big" id="capSave">บันทึก</button>
+  </footer>
+</section>
+
+</div>
+
+<!-- dialogs -->
+<div class="modal" id="modal" hidden><div class="mbox"><h3 id="mTitle"></h3><div id="mBody"></div><div class="mbtns" id="mBtns"></div></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="db.js"></script>
+<script src="ink.js"></script>
+<script src="vendor/tesseract/tesseract.min.js" defer></script>
+<script src="ocr.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

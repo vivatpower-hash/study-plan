@@ -1,0 +1,7 @@
+# practice app: never publish private questions / answer keys / photos
+practice/import/
+practice/**/*.jpg
+practice/**/*.jpeg
+practice/**/*.heic
+practice/**/bank*.json
+practice/**/*.csv
