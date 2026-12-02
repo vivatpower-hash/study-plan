@@ -1067,9 +1067,14 @@
 
   /* ---------- highlighter (Pencil = mark text ranges, finger = pan) ---------- */
   const HL_KEY = "laws-highlights-v1";
-  const HL_SEL = { y: "#FFE56699", p: "#FFC2D499", m: "#B6EED999", l: "#DDD0F599" };
+  const HL_PRESET = { y: "#FFD54A", p: "#FFC2D4", m: "#B6EED9", l: "#DDD0F5" };
+  const HL_SEL = { y: "#FFD54A99", p: "#FFC2D499", m: "#B6EED999", l: "#DDD0F599" };
+  const HL_CUSTOM_KEY = "laws-hl-custom-color";
+  const HL_PALETTE = ["#8BE06A","#FF5A5A","#FF8A3D","#FFD54A","#FFC2D4","#B6EED9","#DDD0F5","#7C9CFF","#E85D9A","#2EC4B6","#9B59B6","#F4D35E","#3A3040"];
   let hlOn = false;
   let hlColor = "y";
+  let hlCustomHex = "";
+  try { hlCustomHex = localStorage.getItem(HL_CUSTOM_KEY) || ""; } catch (e) {}
   let hlErase = false;
   let hlDrag = null;
   let hlStore = null;
@@ -1119,7 +1124,7 @@
       p.normalize();
     });
   }
-  function wrapOffsets(artEl, start, end, color, id) {
+  function wrapOffsets(artEl, start, end, color, id, hex) {
     if (!artEl || end <= start) return;
     const maps = artNodeMap(artEl);
     for (let i = maps.length - 1; i >= 0; i--) {
@@ -1131,8 +1136,13 @@
       const mid = node.splitText(a);
       mid.splitText(b - a);
       const mark = document.createElement("mark");
-      mark.className = "hl hl-" + color;
+      const key = (color && HL_PRESET[color]) ? color : "c";
+      mark.className = "hl hl-" + key;
       mark.dataset.hlId = id;
+      if (hex) {
+        mark.dataset.hlHex = hex;
+        if (key === "c") mark.style.background = hexWithAlpha(hex, 0.55);
+      }
       mid.parentNode.insertBefore(mark, mid);
       mark.appendChild(mid);
     }
@@ -1145,7 +1155,7 @@
     for (const h of bookHlList()) {
       const art = page.querySelector(".artblock[data-art=\"" + cssEscape(h.artId) + "\"]") || document.getElementById(h.artId);
       if (!art) continue;
-      wrapOffsets(art, h.start, h.end, h.color, h.id);
+      wrapOffsets(art, h.start, h.end, h.color, h.id, h.hex || hexForColor(h.color, h.hex));
     }
     if (sideMode === "hl") renderHlList();
   }
@@ -1195,11 +1205,15 @@
     }
     return s.replace(/\u200B/g, "").replace(/\s+/g, " ").trim();
   }
-  function addHlRecord(artId, start, end, color, quote) {
+  function addHlRecord(artId, start, end, color, quote, hex) {
     if (end - start < 1) return null;
     const list = bookHlList().slice();
     const id = "h" + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
-    const rec = { id, artId, start, end, color: color || hlColor, quote: quote || "" };
+    let col = color || hlColor;
+    let recHex = hex || "";
+    if (col && col.charAt(0) === "#") { recHex = col; col = "c"; }
+    recHex = recHex || hexForColor(col);
+    const rec = { id, artId, start, end, color: col, hex: recHex, quote: quote || "" };
     // merge same-color overlaps in the same article
     const merged = [];
     let used = rec;
@@ -1211,6 +1225,7 @@
           start: Math.min(h.start, used.start),
           end: Math.max(h.end, used.end),
           color: used.color,
+          hex: used.hex || h.hex || recHex,
           quote: "",
         };
       } else merged.push(h);
@@ -1238,12 +1253,138 @@
     }
     return null;
   }
-  function isPenEvent(e) {
+  function normalizeHex(hex) {
+    if (!hex) return "";
+    let h = String(hex).trim();
+    if (h.charAt(0) !== "#") h = "#" + h;
+    if (/^#[0-9a-fA-F]{3}$/.test(h)) {
+      h = "#" + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
+    }
+    if (!/^#[0-9a-fA-F]{6}$/.test(h)) return "";
+    return h.toUpperCase();
+  }
+  function hexWithAlpha(hex, a) {
+    const h = normalizeHex(hex);
+    if (!h) return hex || "";
+    const r = parseInt(h.slice(1, 3), 16);
+    const g = parseInt(h.slice(3, 5), 16);
+    const b = parseInt(h.slice(5, 7), 16);
+    return "rgba(" + r + "," + g + "," + b + "," + a + ")";
+  }
+  function hexForColor(color, hex) {
+    const fromHex = normalizeHex(hex);
+    if (fromHex) return fromHex;
+    if (color && color.charAt(0) === "#") return normalizeHex(color) || HL_PRESET.y;
+    if (color === "c") return hlCustomHex || "#FF8A3D";
+    return HL_PRESET[color] || HL_PRESET.y;
+  }
+  function hlDebugOn() {
+    try { return /(?:^|[?&])debug=1(?:&|$)/.test(location.search); } catch (e) { return false; }
+  }
+  function hlDebug(msg) {
+    if (!hlDebugOn()) return;
+    let el = $("hlDebugToast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "hlDebugToast";
+      el.className = "hl-debug-toast";
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.hidden = false;
+  }
+  function describeHlEvt(e) {
+    if (!e) return "none";
+    const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || null;
+    const parts = [e.type];
+    if (e.pointerType) parts.push("pointerType=" + e.pointerType);
+    if (t && t.touchType) parts.push("touchType=" + t.touchType);
+    else if (e.type && e.type.indexOf("touch") === 0) parts.push("touchType=" + (t && t.touchType || "unset"));
+    parts.push(hlOn ? "hlOn" : "hlOff");
+    if (hlErase) parts.push("erase");
+    return parts.join(" · ");
+  }
+  function stylusTouchFrom(e) {
+    const list = [];
+    if (e.touches) for (let i = 0; i < e.touches.length; i++) list.push(e.touches[i]);
+    if (e.changedTouches) for (let i = 0; i < e.changedTouches.length; i++) list.push(e.changedTouches[i]);
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && list[i].touchType === "stylus") return list[i];
+    }
+    return null;
+  }
+  function isPenLike(e) {
+    if (!e) return false;
     if (e.pointerType === "pen") return true;
-    if (e.pointerType === "mouse" && hlOn) return true; // desktop / mockup fallback
-    const t = e.touches && e.touches[0];
-    if (t && t.touchType === "stylus") return true;
+    if (e.pointerType === "mouse" && hlOn) return true;
+    if (stylusTouchFrom(e)) return true;
     return false;
+  }
+  function pointFromEvent(e) {
+    const t = stylusTouchFrom(e) || (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    if (t) return { x: t.clientX, y: t.clientY };
+    if (typeof e.clientX === "number") return { x: e.clientX, y: e.clientY };
+    return null;
+  }
+  function clearHlSelection() {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount) sel.removeAllRanges();
+  }
+  function artFromPoint(x, y, range) {
+    let art = null;
+    if (range && range.startContainer) {
+      const n = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+      if (n && n.closest) art = n.closest(".artblock[data-art]");
+    }
+    if (!art) {
+      const el = document.elementFromPoint(x, y);
+      if (el && el.closest) art = el.closest(".artblock[data-art]");
+    }
+    return art;
+  }
+  function updateCustomSwatch() {
+    const btn = $("btnHlCustom");
+    if (!btn) return;
+    const hex = normalizeHex(hlCustomHex);
+    btn.classList.toggle("has-color", !!hex);
+    if (hex) btn.style.setProperty("--custom-hex", hex);
+    else btn.style.removeProperty("--custom-hex");
+    const input = $("hlColorInput");
+    if (input && hex) input.value = hex;
+  }
+  function chooseCustomHex(hex) {
+    const n = normalizeHex(hex);
+    if (!n) return;
+    hlCustomHex = n;
+    try { localStorage.setItem(HL_CUSTOM_KEY, n); } catch (e) {}
+    updateCustomSwatch();
+    setHlColor("c");
+    const pal = $("hlPalette");
+    if (pal) pal.hidden = true;
+  }
+  function openHlPicker() {
+    const pal = $("hlPalette");
+    if (pal) pal.hidden = !pal.hidden;
+    if (pal && !pal.hidden) {
+      const box = $("hlChips");
+      if (box && !box.childElementCount) {
+        HL_PALETTE.forEach((hex) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "hl-chip";
+          b.style.background = hex;
+          b.setAttribute("aria-label", hex);
+          b.addEventListener("click", () => chooseCustomHex(hex));
+          box.appendChild(b);
+        });
+      }
+    }
+  }
+  function openNativeColor() {
+    const input = $("hlColorInput");
+    if (!input) return;
+    if (hlCustomHex) input.value = hlCustomHex;
+    try { input.click(); } catch (e) {}
   }
   function setHlMode(on) {
     hlOn = !!on;
@@ -1261,6 +1402,10 @@
     }
     const tray = $("hlTray");
     if (tray) tray.hidden = !hlOn;
+    if (!hlOn) {
+      const pal = $("hlPalette");
+      if (pal) pal.hidden = true;
+    }
     const er = $("btnHlErase");
     if (er) {
       er.classList.toggle("on", hlErase);
@@ -1269,8 +1414,15 @@
     $("hlTray") && $("hlTray").querySelectorAll(".hl-swatch").forEach((b) => {
       b.classList.toggle("on", !hlErase && b.dataset.hlColor === hlColor);
     });
+    updateCustomSwatch();
+    if (hlOn) clearHlSelection();
   }
   function setHlColor(c) {
+    if (c === "c" && !hlCustomHex) {
+      setHlMode(true);
+      openHlPicker();
+      return;
+    }
     hlColor = c;
     hlErase = false;
     setHlMode(true);
@@ -1296,10 +1448,13 @@
       return b && b.label ? b.label : "มาตรา";
     };
     $("sideBody").innerHTML = list
-      .map(
-        (h) =>
-          `<button type="button" class="hl-item" data-hl-id="${escapeAttr(h.id)}" data-jump="${escapeAttr(h.artId)}"><span class="dot ${escapeAttr(h.color)}"></span><div><div class="mn">${escapeHtml(artLabel(h.artId))}</div><div class="qt">${escapeHtml(h.quote || "")}</div></div></button>`
-      )
+      .map((h) => {
+        const hex = h.hex || hexForColor(h.color);
+        const custom = h.color === "c" || (h.hex && !HL_PRESET[h.color]);
+        const dotStyle = custom && hex ? " style=\"background:" + escapeAttr(hex) + "\"" : "";
+        const dotClass = custom ? "c" : escapeAttr(h.color);
+        return `<button type="button" class="hl-item" data-hl-id="${escapeAttr(h.id)}" data-jump="${escapeAttr(h.artId)}"><span class="dot ${dotClass}"${dotStyle}></span><div><div class="mn">${escapeHtml(artLabel(h.artId))}</div><div class="qt">${escapeHtml(h.quote || "")}</div></div></button>`;
+      })
       .join("");
     $("sideBody").querySelectorAll(".hl-item").forEach((el) => {
       el.addEventListener("click", () => {
@@ -1317,92 +1472,130 @@
     const stage = $("pageScroll") || $("page");
     if (!stage || stage._hlBound) return;
     stage._hlBound = true;
-    const startAt = (e) => {
+
+    const startStroke = (e) => {
       if (!hlOn) return;
+      hlDebug(describeHlEvt(e));
       const mark = e.target && e.target.closest && e.target.closest("mark.hl");
       if (hlErase) {
+        if (isPenLike(e) || (e.pointerType === "touch" && mark) || (e.type.indexOf("touch") === 0 && mark)) {
+          /* eraser: pen always; also allow a tap on a mark */
+        }
         if (mark) {
           e.preventDefault();
           e.stopPropagation();
           removeHighlight(mark.dataset.hlId);
+          clearHlSelection();
+          hlDebug(describeHlEvt(e) + " · erased");
         }
         return;
       }
-      if (!isPenEvent(e)) return;
-      const r = caretRangeAt(e.clientX, e.clientY);
-      if (!r) return;
-      const art = r.startContainer && r.startContainer.parentElement && r.startContainer.parentElement.closest(".artblock[data-art]");
-      if (!art) return;
+      const pen = isPenLike(e);
+      if (!pen) return;
+      // Stop Scribble / native selection immediately, even if the caret miss-hits.
       e.preventDefault();
-      try { stage.setPointerCapture && stage.setPointerCapture(e.pointerId); } catch (err) {}
-      hlDrag = { artId: art.dataset.art || art.id, anchor: r, last: r };
-      const sel = window.getSelection();
-      if (sel) {
-        sel.removeAllRanges();
-        const live = document.createRange();
-        live.setStart(r.startContainer, r.startOffset);
-        live.setEnd(r.startContainer, r.startOffset);
-        try { sel.addRange(live); } catch (err) {}
+      if (e.stopPropagation) e.stopPropagation();
+      clearHlSelection();
+      if (hlDrag) return;
+      const pt = pointFromEvent(e);
+      if (!pt) return;
+      const r = caretRangeAt(pt.x, pt.y);
+      const art = artFromPoint(pt.x, pt.y, r);
+      if (!art || !r) {
+        hlDebug(describeHlEvt(e) + " · no-caret");
+        return;
       }
+      try { if (e.pointerId != null && stage.setPointerCapture) stage.setPointerCapture(e.pointerId); } catch (err) {}
+      hlDrag = {
+        artId: art.dataset.art || art.id,
+        anchor: r,
+        last: r,
+        src: e.type.indexOf("touch") === 0 ? "touch" : "pointer",
+      };
+      hlDebug(describeHlEvt(e) + " · stroke-start " + hlDrag.artId);
     };
-    const moveAt = (e) => {
+    const moveStroke = (e) => {
       if (!hlDrag || !hlOn || hlErase) return;
-      if (!isPenEvent(e) && e.pointerType !== "mouse") return;
+      if (!isPenLike(e) && e.pointerType !== "mouse") return;
       e.preventDefault();
-      const r = caretRangeAt(e.clientX, e.clientY);
-      if (!r) return;
-      hlDrag.last = r;
-      const sel = window.getSelection();
-      if (!sel) return;
-      try {
-        const live = document.createRange();
-        const a = hlDrag.anchor;
-        const cmp = a.compareBoundaryPoints ? null : 0;
-        // order the points
-        const pos = a.startContainer.compareDocumentPosition(r.startContainer);
-        let backwards = false;
-        if (a.startContainer === r.startContainer) backwards = r.startOffset < a.startOffset;
-        else backwards = !!(pos & Node.DOCUMENT_POSITION_PRECEDING);
-        if (backwards) {
-          live.setStart(r.startContainer, r.startOffset);
-          live.setEnd(a.startContainer, a.startOffset);
-        } else {
-          live.setStart(a.startContainer, a.startOffset);
-          live.setEnd(r.startContainer, r.startOffset);
-        }
-        sel.removeAllRanges();
-        sel.addRange(live);
-      } catch (err) {}
+      const pt = pointFromEvent(e);
+      if (!pt) return;
+      const r = caretRangeAt(pt.x, pt.y);
+      if (r) hlDrag.last = r;
     };
-    const endAt = (e) => {
+    const endStroke = (e) => {
       if (!hlDrag) return;
+      if (e) {
+        const pt = pointFromEvent(e);
+        if (pt) {
+          const r = caretRangeAt(pt.x, pt.y);
+          if (r) hlDrag.last = r;
+        }
+      }
       const drag = hlDrag;
       hlDrag = null;
-      const sel = window.getSelection();
-      const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-      if (sel) sel.removeAllRanges();
-      if (!range || range.collapsed) return;
+      clearHlSelection();
       const art = ($("page") && $("page").querySelector(".artblock[data-art=\"" + cssEscape(drag.artId) + "\"]")) || document.getElementById(drag.artId);
-      if (!art || !art.contains(range.commonAncestorContainer) && !range.commonAncestorContainer.contains || !art.contains(range.startContainer)) {
-        // split: only the part inside this article
-      }
       if (!art) return;
-      // clip range to article
-      const clipped = range.cloneRange();
-      try {
-        if (!art.contains(clipped.startContainer)) clipped.setStart(art, 0);
-        if (!art.contains(clipped.endContainer)) clipped.setEnd(art, art.childNodes.length);
-      } catch (err) {}
-      const off = rangeOffsets(art, clipped);
-      if (!off || off.end - off.start < 1) return;
-      addHlRecord(drag.artId, off.start, off.end, hlColor, quoteFromOffsets(art, off.start, off.end));
+      const a = rangeOffsets(art, drag.anchor);
+      const b = rangeOffsets(art, drag.last);
+      if (!a || !b) {
+        hlDebug("stroke-end · no-offsets");
+        return;
+      }
+      const start = Math.min(a.start, b.start);
+      const end = Math.max(a.end, b.end, a.start, b.start);
+      if (end - start < 1) {
+        hlDebug("stroke-end · empty");
+        return;
+      }
+      const rec = addHlRecord(drag.artId, start, end, hlColor, quoteFromOffsets(art, start, end), hexForColor(hlColor));
+      hlDebug((e ? describeHlEvt(e) + " · " : "") + "stroke-end · mark=" + (rec ? rec.color : "fail") + " · " + (end - start) + "ch");
     };
-    stage.addEventListener("pointerdown", startAt);
-    stage.addEventListener("pointermove", moveAt);
-    stage.addEventListener("pointerup", endAt);
-    stage.addEventListener("pointercancel", () => { hlDrag = null; });
-  }
+    const cancelStroke = () => {
+      hlDrag = null;
+      clearHlSelection();
+    };
 
+    const onPointerDown = (e) => startStroke(e);
+    const onPointerMove = (e) => moveStroke(e);
+    const onPointerUp = (e) => endStroke(e);
+    const onTouchStart = (e) => {
+      if (!hlOn) return;
+      if (e.touches && e.touches.length > 1) return; // let pinch through
+      if (hlErase || isPenLike(e)) startStroke(e);
+    };
+    const onTouchMove = (e) => {
+      if (!hlOn) return;
+      if (hlDrag || isPenLike(e)) moveStroke(e);
+    };
+    const onTouchEnd = (e) => {
+      if (!hlDrag) return;
+      if (hlDrag.src === "pointer" && !stylusTouchFrom(e)) return;
+      endStroke(e);
+    };
+
+    stage.addEventListener("pointerdown", onPointerDown, { passive: false });
+    stage.addEventListener("pointermove", onPointerMove, { passive: false });
+    stage.addEventListener("pointerup", onPointerUp, { passive: false });
+    stage.addEventListener("pointercancel", cancelStroke);
+    stage.addEventListener("touchstart", onTouchStart, { passive: false });
+    stage.addEventListener("touchmove", onTouchMove, { passive: false });
+    stage.addEventListener("touchend", onTouchEnd, { passive: false });
+    stage.addEventListener("touchcancel", cancelStroke);
+
+    document.addEventListener("selectstart", (e) => {
+      if (!hlOn) return;
+      const page = $("page");
+      if (page && (page === e.target || page.contains(e.target))) {
+        e.preventDefault();
+        clearHlSelection();
+      }
+    });
+    document.addEventListener("selectionchange", () => {
+      if (hlOn && (hlDrag || hlErase)) clearHlSelection();
+    });
+  }
   function pageScroller() {
     return $("pageScroll") || $("page");
   }
@@ -1893,12 +2086,25 @@
   if ($("btnHl")) $("btnHl").addEventListener("click", () => setHlMode(!hlOn));
   if ($("hlTray")) {
     $("hlTray").querySelectorAll("[data-hl-color]").forEach((b) => {
-      b.addEventListener("click", () => setHlColor(b.dataset.hlColor));
+      b.addEventListener("click", () => {
+        if (b.dataset.hlColor === "c") {
+          if (hlCustomHex && hlColor !== "c") setHlColor("c");
+          else openHlPicker();
+          return;
+        }
+        setHlColor(b.dataset.hlColor);
+      });
     });
+  }
+  if ($("btnHlNativePick")) $("btnHlNativePick").addEventListener("click", openNativeColor);
+  if ($("hlColorInput")) {
+    $("hlColorInput").addEventListener("input", (e) => chooseCustomHex(e.target.value));
+    $("hlColorInput").addEventListener("change", (e) => chooseCustomHex(e.target.value));
   }
   if ($("btnHlErase")) $("btnHlErase").addEventListener("click", () => setHlErase(!hlErase));
   if ($("btnHlList")) $("btnHlList").addEventListener("click", openHlList);
   bindHighlighter();
+  updateCustomSwatch();
   // debug hook (harmless if unused): add/inspect highlights from tests
   window.__lawsHl = {
     addByQuote(artId, quote, color) {
@@ -1925,6 +2131,8 @@
     setMode: setHlMode,
     setColor: setHlColor,
     setErase: setHlErase,
+    setCustomHex: chooseCustomHex,
+    customHex: () => hlCustomHex,
     openList: openHlList,
     paint: paintHighlights,
   };

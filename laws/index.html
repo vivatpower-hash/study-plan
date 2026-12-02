@@ -102,6 +102,15 @@
           <button type="button" class="hl-swatch" data-hl-color="p" aria-label="ชมพู" title="ชมพู"></button>
           <button type="button" class="hl-swatch" data-hl-color="m" aria-label="มิ้นต์" title="มิ้นต์"></button>
           <button type="button" class="hl-swatch" data-hl-color="l" aria-label="ลาเวนเดอร์" title="ลาเวนเดอร์"></button>
+          <button type="button" class="hl-swatch hl-swatch-custom" id="btnHlCustom" data-hl-color="c" aria-label="เลือกสี" title="เลือกสี">
+            <span class="hl-plus" aria-hidden="true">+</span>
+          </button>
+          <input type="color" id="hlColorInput" class="hl-color-input" value="#FF8A3D" tabindex="-1" aria-hidden="true">
+        </div>
+        <div class="hl-palette" id="hlPalette" hidden>
+          <span class="hl-palette-lab">เลือกสี</span>
+          <div class="hl-chips" id="hlChips"></div>
+          <button type="button" class="hl-native-pick" id="btnHlNativePick">สีอื่น…</button>
         </div>
         <button type="button" class="hl-eraser" id="btnHlErase" aria-pressed="false" aria-label="ยางลบ">ยางลบ</button>
         <button type="button" class="hl-open-list" id="btnHlList">ไฮไลท์ของฉัน</button>
