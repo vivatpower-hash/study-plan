@@ -735,6 +735,8 @@
     $("searchInput").value = "";
     applyTocVisibility();
     updatePageBaseWidth();
+    requestAnimationFrame(() => updatePageBaseWidth());
+    paintHighlights();
   }
 
   function renderGotoCodes(book, selected) {
@@ -895,6 +897,7 @@
       $("pageBm").classList.toggle("on", on);
       if (sideMode === "bm") renderSide();
     });
+    paintHighlights();
   }
 
   function selectArt(art, scroll) {
@@ -942,12 +945,14 @@
       $("tabPlan").textContent = nPlan ? "ในแผน" : "ในแผน";
     }
     $("sideTitle").textContent =
-      sideMode === "bm" ? "คั่นหน้า" : sideMode === "plan" ? "มาตราในแผน (" + toThai(nPlan) + ")" : "สารบัญ";
+      sideMode === "hl" ? "ไฮไลท์ของฉัน" : sideMode === "bm" ? "คั่นหน้า" : sideMode === "plan" ? "มาตราในแผน (" + toThai(nPlan) + ")" : "สารบัญ";
     $("tabToc").classList.toggle("on", sideMode === "toc");
     $("tabBm").classList.toggle("on", sideMode === "bm");
     if ($("tabPlan")) $("tabPlan").classList.toggle("on", sideMode === "plan");
+    if ($("tabHl")) $("tabHl").classList.toggle("on", sideMode === "hl");
     if (sideMode === "bm") renderBookmarks();
     else if (sideMode === "plan") renderPlanList();
+    else if (sideMode === "hl") renderHlList();
     else renderToc();
   }
   function renderPlanList() {
@@ -1060,6 +1065,344 @@
     });
   }
 
+  /* ---------- highlighter (Pencil = mark text ranges, finger = pan) ---------- */
+  const HL_KEY = "laws-highlights-v1";
+  const HL_SEL = { y: "#FFE56699", p: "#FFC2D499", m: "#B6EED999", l: "#DDD0F599" };
+  let hlOn = false;
+  let hlColor = "y";
+  let hlErase = false;
+  let hlDrag = null;
+  let hlStore = null;
+
+  function loadHlStore() {
+    if (hlStore) return hlStore;
+    try {
+      hlStore = JSON.parse(localStorage.getItem(HL_KEY) || "{}") || {};
+    } catch (e) {
+      hlStore = {};
+    }
+    return hlStore;
+  }
+  function saveHlStore() {
+    try { localStorage.setItem(HL_KEY, JSON.stringify(loadHlStore())); } catch (e) {}
+  }
+  function bookHlList() {
+    if (!current) return [];
+    return loadHlStore()[current.book.id] || [];
+  }
+  function setBookHlList(list) {
+    if (!current) return;
+    loadHlStore()[current.book.id] = list;
+    saveHlStore();
+  }
+  function artTextNodes(el) {
+    const out = [];
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) out.push(w.currentNode);
+    return out;
+  }
+  function artNodeMap(el) {
+    const nodes = artTextNodes(el);
+    let pos = 0;
+    return nodes.map((n) => {
+      const start = pos;
+      pos += n.nodeValue.length;
+      return { node: n, start, end: pos };
+    });
+  }
+  function unwrapHlMarks(root) {
+    (root || $("page") || document).querySelectorAll("mark.hl").forEach((m) => {
+      const p = m.parentNode;
+      if (!p) return;
+      while (m.firstChild) p.insertBefore(m.firstChild, m);
+      p.removeChild(m);
+      p.normalize();
+    });
+  }
+  function wrapOffsets(artEl, start, end, color, id) {
+    if (!artEl || end <= start) return;
+    const maps = artNodeMap(artEl);
+    for (let i = maps.length - 1; i >= 0; i--) {
+      const { node, start: ns, end: ne } = maps[i];
+      if (ne <= start || ns >= end) continue;
+      const a = Math.max(0, start - ns);
+      const b = Math.min(node.nodeValue.length, end - ns);
+      if (a >= b) continue;
+      const mid = node.splitText(a);
+      mid.splitText(b - a);
+      const mark = document.createElement("mark");
+      mark.className = "hl hl-" + color;
+      mark.dataset.hlId = id;
+      mid.parentNode.insertBefore(mark, mid);
+      mark.appendChild(mid);
+    }
+  }
+  function paintHighlights() {
+    const page = $("page");
+    if (!page) return;
+    unwrapHlMarks(page);
+    if (!current) return;
+    for (const h of bookHlList()) {
+      const art = page.querySelector(".artblock[data-art=\"" + cssEscape(h.artId) + "\"]") || document.getElementById(h.artId);
+      if (!art) continue;
+      wrapOffsets(art, h.start, h.end, h.color, h.id);
+    }
+    if (sideMode === "hl") renderHlList();
+  }
+  function rangeOffsets(artEl, range) {
+    const maps = artNodeMap(artEl);
+    const point = (container, offset) => {
+      let n = container;
+      let o = offset;
+      if (n.nodeType !== 3) {
+        if (n.childNodes[o]) { n = n.childNodes[o]; o = 0; }
+        else if (n.childNodes[o - 1]) {
+          n = n.childNodes[o - 1];
+          o = n.nodeType === 3 ? n.nodeValue.length : 0;
+        }
+      }
+      for (const m of maps) {
+        if (m.node === n) return m.start + Math.max(0, Math.min(o, m.node.nodeValue.length));
+        if (n && n.nodeType !== 3 && m.node.parentNode === n) {
+          /* fall through */
+        }
+      }
+      // if container is an element, find first/last text under it
+      if (container.nodeType !== 3) {
+        const nodes = artTextNodes(artEl);
+        if (!nodes.length) return 0;
+        if (offset <= 0) {
+          const first = artNodeMap(artEl).find((m) => container.contains(m.node) || container === m.node.parentNode);
+          return first ? first.start : 0;
+        }
+      }
+      return null;
+    };
+    let a = point(range.startContainer, range.startOffset);
+    let b = point(range.endContainer, range.endOffset);
+    if (a == null || b == null) return null;
+    if (a > b) { const t = a; a = b; b = t; }
+    return { start: a, end: b };
+  }
+  function quoteFromOffsets(artEl, start, end) {
+    const maps = artNodeMap(artEl);
+    let s = "";
+    for (const m of maps) {
+      if (m.end <= start || m.start >= end) continue;
+      const a = Math.max(0, start - m.start);
+      const b = Math.min(m.node.nodeValue.length, end - m.start);
+      s += m.node.nodeValue.slice(a, b);
+    }
+    return s.replace(/\u200B/g, "").replace(/\s+/g, " ").trim();
+  }
+  function addHlRecord(artId, start, end, color, quote) {
+    if (end - start < 1) return null;
+    const list = bookHlList().slice();
+    const id = "h" + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
+    const rec = { id, artId, start, end, color: color || hlColor, quote: quote || "" };
+    // merge same-color overlaps in the same article
+    const merged = [];
+    let used = rec;
+    for (const h of list) {
+      if (h.artId === used.artId && h.color === used.color && h.end >= used.start && h.start <= used.end) {
+        used = {
+          id: used.id,
+          artId: used.artId,
+          start: Math.min(h.start, used.start),
+          end: Math.max(h.end, used.end),
+          color: used.color,
+          quote: "",
+        };
+      } else merged.push(h);
+    }
+    const art = document.getElementById(artId) || ($("page") && $("page").querySelector(".artblock[data-art=\"" + cssEscape(artId) + "\"]"));
+    if (art && !used.quote) used.quote = quoteFromOffsets(art, used.start, used.end);
+    merged.push(used);
+    setBookHlList(merged);
+    paintHighlights();
+    return used;
+  }
+  function removeHighlight(id) {
+    setBookHlList(bookHlList().filter((h) => h.id !== id));
+    paintHighlights();
+  }
+  function caretRangeAt(x, y) {
+    if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y);
+    if (document.caretPositionFromPoint) {
+      const p = document.caretPositionFromPoint(x, y);
+      if (!p || !p.offsetNode) return null;
+      const r = document.createRange();
+      r.setStart(p.offsetNode, p.offset);
+      r.collapse(true);
+      return r;
+    }
+    return null;
+  }
+  function isPenEvent(e) {
+    if (e.pointerType === "pen") return true;
+    if (e.pointerType === "mouse" && hlOn) return true; // desktop / mockup fallback
+    const t = e.touches && e.touches[0];
+    if (t && t.touchType === "stylus") return true;
+    return false;
+  }
+  function setHlMode(on) {
+    hlOn = !!on;
+    if (!hlOn) hlErase = false;
+    const root = $("view-reader");
+    if (root) {
+      root.classList.toggle("hl-on", hlOn);
+      root.classList.toggle("hl-erase", hlOn && hlErase);
+      root.style.setProperty("--hl-sel", HL_SEL[hlColor] || HL_SEL.y);
+    }
+    const btn = $("btnHl");
+    if (btn) {
+      btn.classList.toggle("on", hlOn);
+      btn.setAttribute("aria-pressed", hlOn ? "true" : "false");
+    }
+    const tray = $("hlTray");
+    if (tray) tray.hidden = !hlOn;
+    const er = $("btnHlErase");
+    if (er) {
+      er.classList.toggle("on", hlErase);
+      er.setAttribute("aria-pressed", hlErase ? "true" : "false");
+    }
+    $("hlTray") && $("hlTray").querySelectorAll(".hl-swatch").forEach((b) => {
+      b.classList.toggle("on", !hlErase && b.dataset.hlColor === hlColor);
+    });
+  }
+  function setHlColor(c) {
+    hlColor = c;
+    hlErase = false;
+    setHlMode(true);
+  }
+  function setHlErase(on) {
+    hlErase = !!on;
+    setHlMode(true);
+  }
+  function openHlList() {
+    sideMode = "hl";
+    openSidePanel();
+    renderSide();
+  }
+  function renderHlList() {
+    $("sideBody").scrollTop = 0;
+    const list = bookHlList();
+    if (!list.length) {
+      $("sideBody").innerHTML = `<div class="side-empty">ยังไม่มีไฮไลท์ในเล่มนี้<br>เปิดโหมดปากกา แล้วใช้ Apple Pencil ขีดทับตัวบท</div>`;
+      return;
+    }
+    const artLabel = (id) => {
+      const b = current && blockById(current.book, id);
+      return b && b.label ? b.label : "มาตรา";
+    };
+    $("sideBody").innerHTML = list
+      .map(
+        (h) =>
+          `<button type="button" class="hl-item" data-hl-id="${escapeAttr(h.id)}" data-jump="${escapeAttr(h.artId)}"><span class="dot ${escapeAttr(h.color)}"></span><div><div class="mn">${escapeHtml(artLabel(h.artId))}</div><div class="qt">${escapeHtml(h.quote || "")}</div></div></button>`
+      )
+      .join("");
+    $("sideBody").querySelectorAll(".hl-item").forEach((el) => {
+      el.addEventListener("click", () => {
+        const id = el.getAttribute("data-jump");
+        const b = blockById(current.book, id);
+        if (b && b.type === "article") selectArt(b, true);
+        else scrollToArt(id, false);
+        const mark = $("page") && $("page").querySelector('mark.hl[data-hl-id="' + cssEscape(el.getAttribute("data-hl-id")) + '"]');
+        if (mark) mark.scrollIntoView({ block: "center" });
+        closeTocIfNarrow();
+      });
+    });
+  }
+  function bindHighlighter() {
+    const stage = $("pageScroll") || $("page");
+    if (!stage || stage._hlBound) return;
+    stage._hlBound = true;
+    const startAt = (e) => {
+      if (!hlOn) return;
+      const mark = e.target && e.target.closest && e.target.closest("mark.hl");
+      if (hlErase) {
+        if (mark) {
+          e.preventDefault();
+          e.stopPropagation();
+          removeHighlight(mark.dataset.hlId);
+        }
+        return;
+      }
+      if (!isPenEvent(e)) return;
+      const r = caretRangeAt(e.clientX, e.clientY);
+      if (!r) return;
+      const art = r.startContainer && r.startContainer.parentElement && r.startContainer.parentElement.closest(".artblock[data-art]");
+      if (!art) return;
+      e.preventDefault();
+      try { stage.setPointerCapture && stage.setPointerCapture(e.pointerId); } catch (err) {}
+      hlDrag = { artId: art.dataset.art || art.id, anchor: r, last: r };
+      const sel = window.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        const live = document.createRange();
+        live.setStart(r.startContainer, r.startOffset);
+        live.setEnd(r.startContainer, r.startOffset);
+        try { sel.addRange(live); } catch (err) {}
+      }
+    };
+    const moveAt = (e) => {
+      if (!hlDrag || !hlOn || hlErase) return;
+      if (!isPenEvent(e) && e.pointerType !== "mouse") return;
+      e.preventDefault();
+      const r = caretRangeAt(e.clientX, e.clientY);
+      if (!r) return;
+      hlDrag.last = r;
+      const sel = window.getSelection();
+      if (!sel) return;
+      try {
+        const live = document.createRange();
+        const a = hlDrag.anchor;
+        const cmp = a.compareBoundaryPoints ? null : 0;
+        // order the points
+        const pos = a.startContainer.compareDocumentPosition(r.startContainer);
+        let backwards = false;
+        if (a.startContainer === r.startContainer) backwards = r.startOffset < a.startOffset;
+        else backwards = !!(pos & Node.DOCUMENT_POSITION_PRECEDING);
+        if (backwards) {
+          live.setStart(r.startContainer, r.startOffset);
+          live.setEnd(a.startContainer, a.startOffset);
+        } else {
+          live.setStart(a.startContainer, a.startOffset);
+          live.setEnd(r.startContainer, r.startOffset);
+        }
+        sel.removeAllRanges();
+        sel.addRange(live);
+      } catch (err) {}
+    };
+    const endAt = (e) => {
+      if (!hlDrag) return;
+      const drag = hlDrag;
+      hlDrag = null;
+      const sel = window.getSelection();
+      const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+      if (sel) sel.removeAllRanges();
+      if (!range || range.collapsed) return;
+      const art = ($("page") && $("page").querySelector(".artblock[data-art=\"" + cssEscape(drag.artId) + "\"]")) || document.getElementById(drag.artId);
+      if (!art || !art.contains(range.commonAncestorContainer) && !range.commonAncestorContainer.contains || !art.contains(range.startContainer)) {
+        // split: only the part inside this article
+      }
+      if (!art) return;
+      // clip range to article
+      const clipped = range.cloneRange();
+      try {
+        if (!art.contains(clipped.startContainer)) clipped.setStart(art, 0);
+        if (!art.contains(clipped.endContainer)) clipped.setEnd(art, art.childNodes.length);
+      } catch (err) {}
+      const off = rangeOffsets(art, clipped);
+      if (!off || off.end - off.start < 1) return;
+      addHlRecord(drag.artId, off.start, off.end, hlColor, quoteFromOffsets(art, off.start, off.end));
+    };
+    stage.addEventListener("pointerdown", startAt);
+    stage.addEventListener("pointermove", moveAt);
+    stage.addEventListener("pointerup", endAt);
+    stage.addEventListener("pointercancel", () => { hlDrag = null; });
+  }
+
   function pageScroller() {
     return $("pageScroll") || $("page");
   }
@@ -1069,7 +1412,9 @@
     if (!root || !scroller || root.hidden) return;
     const avail = scroller.clientWidth;
     if (!avail) return;
-    const w = readerWide ? Math.max(320, avail) : Math.max(280, Math.min(640, avail));
+    // Fill the stage beside สารบัญ (or the full stage in กว้าง).
+    // Width is locked across zoom; only recomputed on stage size / orientation / กว้าง.
+    const w = Math.max(280, avail - 4);
     root.style.setProperty("--page-base-width", w + "px");
   }
 
@@ -1538,6 +1883,51 @@
     openSidePanel();
     renderSide();
   });
+  if ($("tabHl")) {
+    $("tabHl").addEventListener("click", () => {
+      sideMode = "hl";
+      openSidePanel();
+      renderSide();
+    });
+  }
+  if ($("btnHl")) $("btnHl").addEventListener("click", () => setHlMode(!hlOn));
+  if ($("hlTray")) {
+    $("hlTray").querySelectorAll("[data-hl-color]").forEach((b) => {
+      b.addEventListener("click", () => setHlColor(b.dataset.hlColor));
+    });
+  }
+  if ($("btnHlErase")) $("btnHlErase").addEventListener("click", () => setHlErase(!hlErase));
+  if ($("btnHlList")) $("btnHlList").addEventListener("click", openHlList);
+  bindHighlighter();
+  // debug hook (harmless if unused): add/inspect highlights from tests
+  window.__lawsHl = {
+    addByQuote(artId, quote, color) {
+      const art = document.getElementById(artId) || ($("page") && $("page").querySelector("[data-art=\"" + artId + "\"]"));
+      if (!art) return null;
+      const maps = artNodeMap(art);
+      let full = "";
+      for (const m of maps) full += m.node.nodeValue;
+      const q = String(quote).replace(/​/g, "");
+      const norm = full.replace(/​/g, "");
+      // map quote onto raw offsets including ZWSP
+      const idx = norm.indexOf(q);
+      if (idx < 0) return null;
+      let seen = 0, start = -1, end = -1;
+      for (let i = 0; i < full.length; i++) {
+        if (full[i] === "​") continue;
+        if (seen === idx && start < 0) start = i;
+        seen++;
+        if (seen === idx + q.length) { end = i + 1; break; }
+      }
+      if (start < 0 || end < 0) return null;
+      return addHlRecord(artId, start, end, color || hlColor, q);
+    },
+    setMode: setHlMode,
+    setColor: setHlColor,
+    setErase: setHlErase,
+    openList: openHlList,
+    paint: paintHighlights,
+  };
   $("btnZoomOut").addEventListener("click", () => stepZoom(-1));
   $("btnZoomIn").addEventListener("click", () => stepZoom(1));
   $("btnWide").addEventListener("click", () => applyWide(!readerWide));

@@ -59,6 +59,7 @@
           <button type="button" class="tb on" id="tabToc">สารบัญ</button>
           <button type="button" class="tb" id="tabPlan" hidden>ในแผน</button>
           <button type="button" class="tb" id="tabBm">คั่นหน้า</button>
+          <button type="button" class="tb" id="tabHl">ไฮไลท์</button>
         </div>
         <div class="goto" id="gotoBox">
           <span class="lbl">ไปมาตรา</span>
@@ -79,11 +80,31 @@
         <div class="group" id="wideGroup">
           <button type="button" class="tb" id="btnWide" aria-pressed="false" aria-label="เต็มความกว้าง — ซ่อนสารบัญ" title="เต็มความกว้าง">กว้าง</button>
         </div>
+        <div class="group" id="hlGroup">
+          <button type="button" class="tb" id="btnHl" aria-pressed="false" aria-label="ไฮไลท์ด้วย Apple Pencil" title="ไฮไลท์">
+            <svg class="hl-pen-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4.2 19.6l1.8-5.2 8.7-8.7c.8-.8 2-.8 2.8 0l1.8 1.8c.8.8.8 2 0 2.8l-8.7 8.7-5.2 1.8c-.6.2-1.2-.4-1-1z"/>
+              <path d="M13.2 7.2l3.6 3.6"/>
+              <path d="M5.2 15.8l3 3"/>
+            </svg>
+          </button>
+        </div>
         <div class="group" id="themeGroup">
           <button type="button" class="tb on" data-theme="light">กลางวัน</button>
           <button type="button" class="tb" data-theme="sepia">อุ่น</button>
           <button type="button" class="tb" data-theme="dark">มืด</button>
         </div>
+      </div>
+      <div class="hl-tray" id="hlTray" hidden>
+        <span class="hl-hint">ใช้ Pencil ขีดทับตัวบท · นิ้วเลื่อนและหยิบได้ตามปกติ</span>
+        <div class="hl-swatches" role="group" aria-label="สีไฮไลท์">
+          <button type="button" class="hl-swatch on" data-hl-color="y" aria-label="เหลือง" title="เหลือง"></button>
+          <button type="button" class="hl-swatch" data-hl-color="p" aria-label="ชมพู" title="ชมพู"></button>
+          <button type="button" class="hl-swatch" data-hl-color="m" aria-label="มิ้นต์" title="มิ้นต์"></button>
+          <button type="button" class="hl-swatch" data-hl-color="l" aria-label="ลาเวนเดอร์" title="ลาเวนเดอร์"></button>
+        </div>
+        <button type="button" class="hl-eraser" id="btnHlErase" aria-pressed="false" aria-label="ยางลบ">ยางลบ</button>
+        <button type="button" class="hl-open-list" id="btnHlList">ไฮไลท์ของฉัน</button>
       </div>
       <div id="searchPane" class="search-main" hidden>
         <div class="sbar">
