@@ -1067,12 +1067,14 @@
 
   /* ---------- highlighter (Pencil = mark text ranges, finger = pan) ---------- */
   const HL_KEY = "laws-highlights-v1";
-  const HL_PRESET = { y: "#FFD54A", p: "#FFC2D4", m: "#B6EED9", l: "#DDD0F5" };
-  const HL_SEL = { y: "#FFD54A99", p: "#FFC2D499", m: "#B6EED999", l: "#DDD0F599" };
+  const HL_PRESET = { g: "#9BE08A", r: "#FF7A7A", o: "#FFB347" };
+  const HL_LEGACY = { y: "#FFD54A", p: "#FFC2D4", m: "#B6EED9", l: "#DDD0F5" };
+  const HL_NEAREST = { y: "o", p: "r", m: "g", l: "c" };
+  const HL_SEL = { g: "#9BE08A99", r: "#FF7A7A99", o: "#FFB34799" };
   const HL_CUSTOM_KEY = "laws-hl-custom-color";
-  const HL_PALETTE = ["#8BE06A","#FF5A5A","#FF8A3D","#FFD54A","#FFC2D4","#B6EED9","#DDD0F5","#7C9CFF","#E85D9A","#2EC4B6","#9B59B6","#F4D35E","#3A3040"];
+  const HL_PALETTE = ["#9BE08A","#FF7A7A","#FFB347","#7C9CFF","#E85D9A","#2EC4B6","#9B59B6","#F4D35E","#FFD54A","#FFC2D4","#B6EED9","#DDD0F5","#3A3040"];
   let hlOn = false;
-  let hlColor = "y";
+  let hlColor = "g";
   let hlCustomHex = "";
   try { hlCustomHex = localStorage.getItem(HL_CUSTOM_KEY) || ""; } catch (e) {}
   let hlErase = false;
@@ -1136,13 +1138,13 @@
       const mid = node.splitText(a);
       mid.splitText(b - a);
       const mark = document.createElement("mark");
-      const key = (color && HL_PRESET[color]) ? color : "c";
-      mark.className = "hl hl-" + key;
+      const known = (color && (HL_PRESET[color] || HL_LEGACY[color])) ? color : "c";
+      mark.className = "hl hl-" + known;
       mark.dataset.hlId = id;
-      if (hex) {
-        mark.dataset.hlHex = hex;
-        if (key === "c") mark.style.background = hexWithAlpha(hex, 0.55);
-      }
+      const paintHex = hex || hexForColor(color, hex);
+      if (paintHex) mark.dataset.hlHex = paintHex;
+      if (known === "c" && paintHex) mark.style.background = hexWithAlpha(paintHex, 0.55);
+      else if (paintHex && HL_LEGACY[color] && !HL_PRESET[color]) mark.style.background = paintHex;
       mid.parentNode.insertBefore(mark, mid);
       mark.appendChild(mid);
     }
@@ -1274,9 +1276,11 @@
   function hexForColor(color, hex) {
     const fromHex = normalizeHex(hex);
     if (fromHex) return fromHex;
-    if (color && color.charAt(0) === "#") return normalizeHex(color) || HL_PRESET.y;
-    if (color === "c") return hlCustomHex || "#FF8A3D";
-    return HL_PRESET[color] || HL_PRESET.y;
+    if (color && color.charAt(0) === "#") return normalizeHex(color) || HL_PRESET.g;
+    if (color === "c") return hlCustomHex || HL_LEGACY[color] || "#FF7A7A";
+    if (HL_PRESET[color]) return HL_PRESET[color];
+    if (HL_LEGACY[color]) return HL_LEGACY[color];
+    return HL_PRESET.g;
   }
   function hlDebugOn() {
     try { return /(?:^|[?&])debug=1(?:&|$)/.test(location.search); } catch (e) { return false; }
@@ -1393,7 +1397,7 @@
     if (root) {
       root.classList.toggle("hl-on", hlOn);
       root.classList.toggle("hl-erase", hlOn && hlErase);
-      root.style.setProperty("--hl-sel", HL_SEL[hlColor] || HL_SEL.y);
+      root.style.setProperty("--hl-sel", HL_SEL[hlColor] || "transparent");
     }
     const btn = $("btnHl");
     if (btn) {
@@ -1450,9 +1454,10 @@
     $("sideBody").innerHTML = list
       .map((h) => {
         const hex = h.hex || hexForColor(h.color);
-        const custom = h.color === "c" || (h.hex && !HL_PRESET[h.color]);
+        const known = !!(HL_PRESET[h.color] || HL_LEGACY[h.color]);
+        const custom = h.color === "c" || (!known && !!hex);
         const dotStyle = custom && hex ? " style=\"background:" + escapeAttr(hex) + "\"" : "";
-        const dotClass = custom ? "c" : escapeAttr(h.color);
+        const dotClass = custom ? "c" : escapeAttr(h.color || "c");
         return `<button type="button" class="hl-item" data-hl-id="${escapeAttr(h.id)}" data-jump="${escapeAttr(h.artId)}"><span class="dot ${dotClass}"${dotStyle}></span><div><div class="mn">${escapeHtml(artLabel(h.artId))}</div><div class="qt">${escapeHtml(h.quote || "")}</div></div></button>`;
       })
       .join("");
