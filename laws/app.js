@@ -725,7 +725,8 @@
       $("gotoInput").value = toArab(art.key);
       scrollToArt(art.id, true);
     } else {
-      $("page").scrollTop = 0;
+      pageScroller().scrollTop = 0;
+      pageScroller().scrollLeft = 0;
       setActiveArt(null);
     }
 
@@ -733,6 +734,7 @@
     if (searchOpen) closeSearch();
     $("searchInput").value = "";
     applyTocVisibility();
+    updatePageBaseWidth();
   }
 
   function renderGotoCodes(book, selected) {
@@ -1058,6 +1060,19 @@
     });
   }
 
+  function pageScroller() {
+    return $("pageScroll") || $("page");
+  }
+  function updatePageBaseWidth() {
+    const root = $("view-reader");
+    const scroller = $("pageScroll");
+    if (!root || !scroller || root.hidden) return;
+    const avail = scroller.clientWidth;
+    if (!avail) return;
+    const w = readerWide ? Math.max(320, avail) : Math.max(280, Math.min(640, avail));
+    root.style.setProperty("--page-base-width", w + "px");
+  }
+
   function clampZoom(z) {
     z = Number(z);
     if (!Number.isFinite(z)) return 1;
@@ -1073,29 +1088,40 @@
   let readerWide = false;
 
   function readingAnchor() {
-    const scroller = $("page");
+    const scroller = pageScroller();
+    const page = $("page");
     if (!scroller) return null;
     const box = scroller.getBoundingClientRect();
     let el = null;
-    if (activeArt) el = scroller.querySelector("#" + CSS.escape(activeArt.id));
+    const root = page || scroller;
+    if (activeArt) el = root.querySelector("#" + CSS.escape(activeArt.id));
     if (!el) {
-      const nodes = [...scroller.querySelectorAll(".artblock[data-art]")];
+      const nodes = [...root.querySelectorAll(".artblock[data-art]")];
       for (const n of nodes) {
         const r = n.getBoundingClientRect();
         if (r.bottom > box.top + 12) { el = n; break; }
       }
       if (!el && nodes.length) el = nodes[nodes.length - 1];
     }
-    if (!el) return null;
-    return { id: el.id, rel: el.getBoundingClientRect().top - box.top };
+    if (!el) return { id: null, relY: 0, relX: 0, scrollTop: scroller.scrollTop, scrollLeft: scroller.scrollLeft };
+    const r = el.getBoundingClientRect();
+    return { id: el.id, relY: r.top - box.top, relX: r.left - box.left };
   }
   function restoreAnchor(anchor) {
     if (!anchor) return;
-    const scroller = $("page");
-    const el = scroller && scroller.querySelector("#" + CSS.escape(anchor.id));
+    const scroller = pageScroller();
+    if (!scroller) return;
+    if (!anchor.id) {
+      scroller.scrollTop = anchor.scrollTop || 0;
+      scroller.scrollLeft = anchor.scrollLeft || 0;
+      return;
+    }
+    const el = document.getElementById(anchor.id);
     if (!el) return;
-    const now = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-    scroller.scrollTop += now - anchor.rel;
+    const box = scroller.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    scroller.scrollTop += (r.top - box.top) - (anchor.relY || 0);
+    if (anchor.relX != null) scroller.scrollLeft += (r.left - box.left) - anchor.relX;
   }
 
   function updateZoomChrome() {
@@ -1148,6 +1174,7 @@
     }
     try { localStorage.setItem(WIDE_KEY, readerWide ? "1" : "0"); } catch (e) {}
     applyTocVisibility();
+    updatePageBaseWidth();
     if (anchor) {
       requestAnimationFrame(() => {
         restoreAnchor(anchor);
@@ -1182,9 +1209,7 @@
   }
 
   function bindReaderPinch() {
-    const stage = $("readSplit") && $("readSplit").querySelector(".stage");
-    const page = $("page");
-    const target = stage || page;
+    const target = $("pageScroll") || $("pageStage") || $("page");
     if (!target || target._pinchBound) return;
     target._pinchBound = true;
     let pinch = null;
@@ -1527,7 +1552,15 @@
     b.addEventListener("click", () => applyTheme(b.dataset.theme));
   });
   window.addEventListener("hashchange", applyRoute);
-  window.addEventListener("resize", applyTocVisibility);
+  window.addEventListener("resize", () => {
+    applyTocVisibility();
+    const root = $("view-reader");
+    if (root && !root.hidden) {
+      const anchor = readingAnchor();
+      updatePageBaseWidth();
+      if (anchor) requestAnimationFrame(() => restoreAnchor(anchor));
+    }
+  });
   window.addEventListener("online", syncOnline);
   window.addEventListener("offline", syncOnline);
 
