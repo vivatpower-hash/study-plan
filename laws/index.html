@@ -127,6 +127,14 @@
         <aside class="toc" id="sidePane">
           <h3 id="sideTitle">สารบัญ</h3>
           <div class="body scrollable" id="sideBody"></div>
+          <div class="sum-box" id="sumBox" hidden>
+            <button type="button" class="sum-tog" id="sumToggle" aria-expanded="true" aria-controls="sumBody">
+              <span class="sum-label">สรุปมาตราสำคัญ</span>
+              <span class="sum-count" id="sumCount"></span>
+              <span class="sum-chev" aria-hidden="true"></span>
+            </button>
+            <div class="sum-body scrollable" id="sumBody"></div>
+          </div>
         </aside>
         <div class="stage" id="pageStage">
           <div class="page-scroll scrollable" id="pageScroll">

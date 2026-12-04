@@ -21,6 +21,7 @@
   const BM_KEY = "laws-bookmarks-v1";
   const THEME_KEY = "laws-theme";
   const TOC_KEY = "laws-toc-open";
+  const SUM_OPEN_KEY = "laws-sum-open";
   const ZOOM_KEY = "laws-reader-zoom";
   const WIDE_KEY = "laws-reader-wide";
   const ZOOM_MIN = 0.85;
@@ -40,6 +41,8 @@
   let current = null; // { book, id, code? }
   let activeArt = null;
   let sideMode = "toc"; // toc | bm
+  const summaries = new Map();
+  let sumOpen = localStorage.getItem(SUM_OPEN_KEY) !== "0";
   let gotoCode = null; // for evidence book
   let searchOpen = false;
 
@@ -703,6 +706,7 @@
 
     renderPage(book);
     renderSide();
+    loadSummary(book.id).then(() => renderSumBox());
 
     let art = null;
     if (route.art) {
@@ -954,6 +958,72 @@
     else if (sideMode === "plan") renderPlanList();
     else if (sideMode === "hl") renderHlList();
     else renderToc();
+    renderSumBox();
+  }
+
+  async function loadSummary(bookId) {
+    if (summaries.has(bookId)) return summaries.get(bookId);
+    try {
+      const res = await fetch("data/summaries/" + bookId + ".json");
+      if (!res.ok) {
+        summaries.set(bookId, null);
+        return null;
+      }
+      const data = await res.json();
+      summaries.set(bookId, data);
+      return data;
+    } catch (e) {
+      summaries.set(bookId, null);
+      return null;
+    }
+  }
+  function sumArtByKey(book, key) {
+    if (!book || !key) return null;
+    const id = book.articles && book.articles[key];
+    return id ? blockById(book, id) : null;
+  }
+  function renderSumBox() {
+    const box = $("sumBox");
+    if (!box) return;
+    const book = current && current.book;
+    const data = book ? summaries.get(book.id) : null;
+    const show = !!(book && sideMode === "toc" && data && data.groups && data.groups.length);
+    box.hidden = !show;
+    if (!show) return;
+    box.classList.toggle("open", sumOpen);
+    const tog = $("sumToggle");
+    if (tog) tog.setAttribute("aria-expanded", sumOpen ? "true" : "false");
+    const n = data.groups.reduce((s, g) => s + ((g.rows && g.rows.length) || 0), 0);
+    if ($("sumCount")) $("sumCount").textContent = toThai(n) + " มาตรา";
+    const body = $("sumBody");
+    if (!body) return;
+    const bits = [];
+    for (const g of data.groups) {
+      const star = g.examStar ? `<span class="star">${escapeHtml(g.examStar)}</span>` : "";
+      bits.push(`<div class="sum-g"><div class="sum-gh">${star}${escapeHtml(g.title)}</div>`);
+      for (const row of g.rows || []) {
+        const art = sumArtByKey(book, row.key);
+        if (!art) continue;
+        const planned = artInPlan(book, art);
+        bits.push(
+          `<button type="button" class="sum-row${planned ? " in-plan" : ""}" data-jump="${escapeAttr(art.id)}">` +
+            `<span class="sum-num">${planned ? '<span class="mark">★</span>' : ""}ม.${escapeHtml(art.display)}</span>` +
+            `<span class="sum-topic">${escapeHtml(row.topic)}</span>` +
+            `</button>`
+        );
+      }
+      bits.push("</div>");
+    }
+    body.innerHTML = bits.join("");
+    body.querySelectorAll("[data-jump]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const id = el.getAttribute("data-jump");
+        const b = blockById(current.book, id);
+        if (b && b.type === "article") selectArt(b, true);
+        else scrollToArt(id, false);
+        closeTocIfNarrow();
+      });
+    });
   }
   function renderPlanList() {
     $("sideBody").scrollTop = 0;
@@ -2071,6 +2141,13 @@
     openSidePanel();
     renderSide();
   });
+  if ($("sumToggle")) {
+    $("sumToggle").addEventListener("click", () => {
+      sumOpen = !sumOpen;
+      localStorage.setItem(SUM_OPEN_KEY, sumOpen ? "1" : "0");
+      renderSumBox();
+    });
+  }
   $("tabPlan").addEventListener("click", () => {
     sideMode = "plan";
     openSidePanel();
