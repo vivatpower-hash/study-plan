@@ -2,7 +2,7 @@
    Scope: /study-plan/laws/  — does not handle the plan or notebook apps.
    Network-first for same-origin GET, cache fallback for offline.
 */
-const VERSION = "laws-v1-12041312";
+const VERSION = "laws-v1-12041319";
 const CACHE = 'laws-app-' + VERSION;
 const CORE = [
   "./",
@@ -26,6 +26,29 @@ const CORE = [
   "./data/vocab.json",
   "./data/summaries/ppp_partnership.json",
   "./data/overviews/ppp_partnership.json",
+  "./data/overviews/khwaeng.json",
+  "./data/overviews/evidence.json",
+  "./data/overviews/const.json",
+  "./data/overviews/thammanun.json",
+  "./data/overviews/ago.json",
+  "./data/overviews/admin1.json",
+  "./data/overviews/admin2.json",
+  "./data/overviews/tort.json",
+  "./data/overviews/youth.json",
+  "./data/overviews/consumer.json",
+  "./data/overviews/labor.json",
+  "./data/overviews/labor_rel.json",
+  "./data/overviews/labor_court.json",
+  "./data/overviews/ip_court.json",
+  "./data/overviews/carriage.json",
+  "./data/overviews/multimodal.json",
+  "./data/overviews/copyright.json",
+  "./data/overviews/trademark.json",
+  "./data/overviews/patent.json",
+  "./data/overviews/conflict.json",
+  "./data/overviews/bankruptcy.json",
+  "./data/overviews/bankruptcy_court.json",
+  "./data/overviews/revenue.json",
   "./data/overviews/ppp.json",
   "./data/overviews/pvp.json",
   "./data/overviews/pao.json",
