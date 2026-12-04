@@ -710,8 +710,10 @@
     renderSide();
     loadSummary(book.id).then(() => renderSumBox());
     loadOverview(book.id).then(() => {
+      if (!current || current.book !== book) return;
+      refreshMarks();
       renderOverview();
-      if (sideMode === "toc") renderToc();
+      if (sideMode === "toc" || sideMode === "plan") renderSide();
     });
 
     let art = null;
@@ -857,7 +859,9 @@
         parts.push(`<div class="${cls}" id="${escapeAttr(b.id)}">${escapeHtml(label)}${flag}</div>`);
       } else if (b.type === "article") {
         const inPlan = artInPlan(book, b);
-        const star = inPlan ? `<span class="plan-star" title="มาตราในแผนการท่อง">★</span>` : "";
+        const marks = artMarks(book, b);
+        // extra marks are drawn by CSS on an empty span so saved highlight offsets never move
+        const star = (inPlan ? `<span class="plan-star" title="มาตราในแผนการท่อง">★</span>` : "") + `<span class="xst"></span>`;
         const paras = (b.paras || [])
           .map((p, i) => {
             const t = typeof p === "string" ? p : p.t;
@@ -872,7 +876,12 @@
         const flag = b.pendingFlag
           ? `<div class="pending-flag">${escapeHtml(b.pendingFlag)} <button type="button" class="pending-jump" data-jump="pending-amd11">ดูพระราชบัญญัติแก้ไข</button></div>`
           : "";
-        parts.push(`<div class="artblock${inPlan ? " in-plan" : ""}" id="${escapeAttr(b.id)}" data-art="${escapeAttr(b.id)}">${flag}${paras}</div>`);
+        const cls =
+          (marks.any ? " in-plan" : "") + (marks.plan ? " is-plan" : "") + (marks.exam && !marks.plan ? " is-exam" : "") + (marks.mine ? " is-mine" : "");
+        const myBtn = b.pending
+          ? ""
+          : `<button type="button" class="mystar-btn${marks.mine ? " on" : ""}" data-mystar="${escapeAttr(b.id)}" aria-pressed="${marks.mine ? "true" : "false"}" aria-label="ดาวของฉัน ${escapeAttr(b.label || "")}" title="ดาวของฉัน"></button>`;
+        parts.push(`<div class="artblock${cls}" id="${escapeAttr(b.id)}" data-art="${escapeAttr(b.id)}">${myBtn}${flag}${paras}</div>`);
       } else if (b.type === "preamble" || b.type === "note") {
         const paras = (b.paras || []).map((p) => `<p>${escapeHtml(formatThaiText(typeof p === "string" ? p : p.t))}</p>`).join("");
         parts.push(`<div class="artblock" id="${escapeAttr(b.id)}"><p><span class="h">${escapeHtml(b.label || "")}</span></p>${paras}</div>`);
@@ -892,6 +901,15 @@
         e.stopPropagation();
         const t = page.querySelector("#" + CSS.escape(btn.dataset.jump || "pending-amd11"));
         if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    page.querySelectorAll(".mystar-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = btn.dataset.mystar;
+        const on = toggleMine(book, id);
+        onMineToggled(book, id, on);
       });
     });
     page.querySelectorAll(".artblock[data-art]").forEach((el) => {
@@ -950,8 +968,9 @@
   /* ---------- side pane (TOC / bookmarks) ---------- */
   function renderSide() {
     const nPlan = current ? planCount(current.book.id) : 0;
+    const nMine = current ? myStarSet(current.book).size : 0;
     if ($("tabPlan")) {
-      $("tabPlan").hidden = nPlan === 0;
+      $("tabPlan").hidden = nPlan === 0 && nMine === 0;
       $("tabPlan").textContent = nPlan ? "ในแผน" : "ในแผน";
     }
     $("sideTitle").textContent =
@@ -1041,61 +1060,118 @@
         return null;
       }
       const data = await res.json();
-      overviews.set(bookId, data);
-      return data;
+      overviews.set(bookId, data && data.v === 2 ? data : null);
+      return overviews.get(bookId);
     } catch (e) {
       overviews.set(bookId, null);
       return null;
     }
   }
-  function artKeyParts(k) {
-    const m = String(k).match(/^(\d+)(?:\/(\d+))?/);
-    return m ? [Number(m[1]), Number(m[2] || 0)] : [9999, 0];
+
+  /* ---------- marks: plan ★ / exam ★ / my ★ ---------- */
+  const MYSTAR_KEY = "laws-mystars-v1";
+  let myStars = null;
+  function starFamily(book) {
+    return (book && (book.topicOf || book.id)) || "";
   }
-  function keysConsecutive(a, b) {
-    const [a1, a2] = artKeyParts(a);
-    const [b1, b2] = artKeyParts(b);
-    if (a1 === b1 && b2 === a2 + 1) return true;
-    if (a2 === 0 && b2 === 0 && b1 === a1 + 1) return true;
-    return false;
-  }
-  function clusterSections(secs) {
-    const runs = [];
-    let cur = [];
-    for (const s of secs || []) {
-      if (cur.length && keysConsecutive(cur[cur.length - 1].key, s.key)) cur.push(s);
-      else {
-        if (cur.length) runs.push(cur);
-        cur = [s];
+  function loadMyStars() {
+    if (!myStars) {
+      try {
+        myStars = JSON.parse(localStorage.getItem(MYSTAR_KEY) || "{}") || {};
+      } catch (e) {
+        myStars = {};
       }
     }
-    if (cur.length) runs.push(cur);
-    return runs;
+    return myStars;
   }
-  function overviewFamilyForKey(key) {
-    const data = current && overviews.get(current.book.id);
-    if (!data || !key) return "";
-    const v = artKeyParts(key);
-    const cmp = (p, q) => (p[0] - q[0]) || (p[1] - q[1]);
-    for (const h of data.headings || []) {
-      if (cmp(v, artKeyParts(h.from)) >= 0 && cmp(v, artKeyParts(h.to)) <= 0) return h.family || h.id || "";
+  function myStarSet(book) {
+    return new Set(loadMyStars()[starFamily(book)] || []);
+  }
+  function isMine(book, id) {
+    return (loadMyStars()[starFamily(book)] || []).indexOf(id) >= 0;
+  }
+  function toggleMine(book, id) {
+    const s = loadMyStars();
+    const f = starFamily(book);
+    const arr = s[f] || [];
+    const i = arr.indexOf(id);
+    if (i >= 0) arr.splice(i, 1);
+    else arr.push(id);
+    s[f] = arr;
+    try {
+      localStorage.setItem(MYSTAR_KEY, JSON.stringify(s));
+    } catch (e) {}
+    return i < 0;
+  }
+  const examCache = new Map();
+  function examSet(book) {
+    const d = book && overviews.get(book.id);
+    if (!d) return new Set();
+    if (examCache.has(d)) return examCache.get(d);
+    const s = new Set();
+    for (const r of d.arts || []) if (r[3] & 2) s.add(r[0]);
+    examCache.set(d, s);
+    return s;
+  }
+  function artMarks(book, art) {
+    const plan = artInPlan(book, art);
+    const exam = !!art && examSet(book).has(art.id);
+    const mine = !!art && isMine(book, art.id);
+    return { plan, exam, mine, any: plan || exam || mine };
+  }
+  function applyArtMarks(el, m) {
+    el.classList.toggle("in-plan", m.any);
+    el.classList.toggle("is-plan", m.plan);
+    el.classList.toggle("is-exam", m.exam && !m.plan);
+    el.classList.toggle("is-mine", m.mine);
+    const btn = el.querySelector(".mystar-btn");
+    if (btn) {
+      btn.classList.toggle("on", m.mine);
+      btn.setAttribute("aria-pressed", m.mine ? "true" : "false");
     }
-    return "";
   }
+  function refreshMarks(onlyId) {
+    if (!current) return;
+    const book = current.book;
+    const sel = onlyId ? `.artblock[data-art="${cssEscape(onlyId)}"]` : ".artblock[data-art]";
+    $("page").querySelectorAll(sel).forEach((el) => {
+      const art = artIndex(book).get(el.dataset.art);
+      if (art) applyArtMarks(el, artMarks(book, art));
+    });
+  }
+  const artIndexCache = new WeakMap();
+  function artIndex(book) {
+    let m = artIndexCache.get(book);
+    if (!m) {
+      m = new Map();
+      for (const b of book.blocks) if (b.type === "article") m.set(b.id, b);
+      artIndexCache.set(book, m);
+    }
+    return m;
+  }
+  function onMineToggled(book, id, on) {
+    refreshMarks(id);
+    toast(on ? "ติดดาวของฉันแล้ว" : "เอาดาวของฉันออกแล้ว");
+    renderOverview();
+    if (sideMode === "toc" || sideMode === "plan") renderSide();
+  }
+
+  /* ---------- end-of-book ภาพรวม ---------- */
   function tocTintClass(item) {
-    if (item && item.arts && item.arts[0] && item.arts[0].key) return overviewFamilyForKey(item.arts[0].key);
-    const title = ((item && item.label) || "") + " " + ((item && item.title) || "");
-    if (/ห้างหุ้นส่วนจำกัด/.test(title)) return "limited";
-    if (/จดทะเบียนห้าง|ควบห้างหุ้นส่วนจดทะเบียน/.test(title)) return "register";
-    if (/เลิกและชำระบัญชีห้างหุ้นส่วนสามัญ|ห้างหุ้นส่วนสามัญ|บทวิเคราะห์|ผู้เป็นหุ้นส่วน/.test(title)) return "ordinary";
-    if (/บทเบ็ดเสร็จทั่วไป/.test(title) && !/วิธีจัดการ/.test(title)) return "general";
-    if (/ชำระบัญชีห้างหุ้นส่วนจดทะเบียน|ถอนทะเบียน|เลิกบริษัท|ควบรวมบริษัท|แปรสภาพ|หนังสือบอกกล่าว|บริษัทร้าง/.test(title)) return "end";
-    if (/บริษัทจำกัด|สภาพและการตั้ง|ผู้ถือหุ้น|กรรมการ|ประชุมใหญ่|งบดุล|เงินปันผล|สอบบัญชี|การตรวจ|เพิ่มทุน|หุ้นกู้|วิธีจัดการ/.test(title)) return "company";
-    return "";
+    const d = current && overviews.get(current.book.id);
+    if (!d || !item) return "";
+    if (!d._tint) {
+      d._tint = new Map();
+      for (const h of d.headings || []) for (const id of h.tocIds || []) d._tint.set(id, h.family);
+    }
+    return d._tint.get(item.id) || "";
   }
-  function ovDisplay(book, key) {
-    const art = sumArtByKey(book, key);
-    return (art && art.display) || toThai(key);
+  function ovStars(m) {
+    return (
+      (m.plan ? `<span class="ov-star p" title="ในแผน">★</span>` : "") +
+      (m.exam && !m.plan ? `<span class="ov-star x" title="ออกสอบบ่อย">★</span>` : "") +
+      (m.mine ? `<span class="ov-star m" title="ดาวของฉัน">★</span>` : "")
+    );
   }
   function renderOverview() {
     const el = $("overviewMap");
@@ -1111,69 +1187,85 @@
     }
     el.hidden = false;
     if (btnWrap) btnWrap.hidden = false;
+    el.dataset.layout = data.layout || "fit";
     el.classList.toggle("hide-topic", ovQuiz === "topic");
     el.classList.toggle("hide-num", ovQuiz === "num");
-    const range = "ม." + ovDisplay(book, data.rangeFrom) + "–" + ovDisplay(book, data.rangeTo);
-    const total = data.headings.reduce((n, h) => n + ((h.sections && h.sections.length) || 0), 0);
+    const idx = artIndex(book);
+    const mine = myStarSet(book);
+    const groups = data.headings.map(() => []);
+    const order = new Map();
+    (data.arts || []).forEach((r, i) => {
+      order.set(r[0], i);
+      if (r[3] || mine.has(r[0])) {
+        const g = groups[Math.min(r[2], groups.length - 1)];
+        if (g) g.push(r);
+      }
+    });
+    const total = groups.reduce((n, g) => n + g.length, 0);
+    const first = idx.get((data.arts[0] || [])[0]);
+    const last = idx.get((data.arts[data.arts.length - 1] || [])[0]);
+    const range = data.rg || (first && last ? "ม." + first.display + "–" + last.display : "");
     const bits = [];
     bits.push(
       `<div class="ov-top">` +
         `<h2 class="ov-title"><span class="ov-kicker">ท้ายเล่ม</span> ${escapeHtml(data.title || "ภาพรวม")} ${escapeHtml(book.short || "")}</h2>` +
         `<div class="ov-range">${escapeHtml(range)} · ${toThai(total)} มาตราสำคัญ</div>` +
+        `<div class="ov-legend"><span><span class="ov-star p">★</span>แผน</span><span><span class="ov-star x">★</span>ออกสอบ</span><span><span class="ov-star m">★</span>ของฉัน</span></div>` +
         `<div class="ov-quiz" role="group" aria-label="ซ่อนเพื่อท่อง">` +
         `<button type="button" data-ov-quiz="all"${ovQuiz === "all" ? ' class="on"' : ""}>แสดงทั้งหมด</button>` +
         `<button type="button" data-ov-quiz="topic"${ovQuiz === "topic" ? ' class="on"' : ""}>ซ่อนเรื่อง</button>` +
         `<button type="button" data-ov-quiz="num"${ovQuiz === "num" ? ' class="on"' : ""}>ซ่อนเลข</button>` +
         `</div></div>`
     );
+    if (!total) {
+      bits.push(`<div class="ov-note">เล่มนี้ยังไม่มีมาตราในแผนหรือสถิติข้อสอบ — แตะ ☆ ข้างมาตราในตัวบทเพื่อเพิ่มดาวของฉัน แล้วจะขึ้นที่หน้านี้</div>`);
+    }
     bits.push(`<div class="ov-headings">`);
-    for (const h of data.headings) {
-      const n = (h.sections || []).length;
-      const count = n ? "มาตราสำคัญ " + toThai(n) + " มาตรา" : "ช่วงท้ายเล่ม";
-      bits.push(`<article class="ov-h ${escapeAttr(h.family || h.id)}" data-id="${escapeAttr(h.id)}">`);
-      bits.push(`<div class="ov-hd"><span class="t">${escapeHtml(h.title)}</span><span class="n">${escapeHtml(count)}</span></div>`);
+    data.headings.forEach((h, gi) => {
+      const rows = groups[gi];
+      const n = rows.length;
+      const count = n ? "มาตราสำคัญ " + toThai(n) + " มาตรา" : "ไม่มีมาตราสำคัญ";
+      bits.push(`<article class="ov-h ${escapeAttr(h.family || "f0")}${n ? "" : " zero"}" data-id="${escapeAttr(h.id)}">`);
+      bits.push(`<div class="ov-hd"><span class="t">${escapeHtml(h.title)}</span><span class="n">${h.rg ? `<span class="rgx">${escapeHtml(h.rg)} · </span>` : ""}${escapeHtml(count)}</span></div>`);
       if (h.flow && h.flow.length) {
         bits.push(
           `<div class="ov-flow">` +
-            h.flow
-              .map((s) => {
-                const rg =
-                  "ม." +
-                  ovDisplay(book, s.from) +
-                  (s.to && s.to !== s.from ? "–" + ovDisplay(book, s.to) : "");
-                return `<span class="ov-step"><span class="rg">${escapeHtml(rg)}</span> ${escapeHtml(s.label)}</span>`;
-              })
-              .join("") +
+            h.flow.map((s) => `<span class="ov-step"><span class="rg">${escapeHtml(s.rg || "")}</span> ${escapeHtml(s.label)}</span>`).join("") +
             `</div>`
         );
       }
       if (n) {
-        const runs = clusterSections(h.sections);
         bits.push(`<div class="ov-list">`);
-        for (const run of runs) {
+        let run = [];
+        const flush = () => {
+          if (!run.length) return;
           const wrap = run.length >= 2;
           if (wrap) bits.push(`<div class="ov-run">`);
-          for (const s of run) {
-            const art = sumArtByKey(book, s.key);
-            const id = art ? art.id : "";
-            const star = s.plan ? `<span class="ov-star">★</span>` : "";
+          for (const r of run) {
+            const art = idx.get(r[0]);
+            const m = { plan: !!(r[3] & 1), exam: !!(r[3] & 2), mine: mine.has(r[0]) };
             bits.push(
-              `<button type="button" class="ov-row${s.plan ? " plan" : ""}" data-jump="${escapeAttr(id)}">` +
-                `<span class="ov-num">${star}ม.${escapeHtml(ovDisplay(book, s.key))}</span>` +
-                `<span class="ov-topic">${escapeHtml(s.topic)}</span>` +
+              `<button type="button" class="ov-row${m.plan ? " plan" : ""}" data-jump="${escapeAttr(r[0])}">` +
+                `<span class="ov-num">${ovStars(m)}ม.${escapeHtml(art ? art.display : "")}</span>` +
+                `<span class="ov-topic">${escapeHtml(r[1] || "")}</span>` +
                 `</button>`
             );
           }
           if (wrap) bits.push(`</div>`);
+          run = [];
+        };
+        for (const r of rows) {
+          if (run.length && order.get(r[0]) !== order.get(run[run.length - 1][0]) + 1) flush();
+          run.push(r);
         }
+        flush();
         bits.push(`</div>`);
-      } else {
-        bits.push(`<div class="ov-empty">ไม่มีมาตราในแผนหรือชุดที่ออกบ่อย</div>`);
       }
       bits.push(`</article>`);
-    }
+    });
     bits.push(`</div>`);
     el.innerHTML = bits.join("");
+    fitOverviewHeight();
     el.querySelectorAll("[data-ov-quiz]").forEach((b) => {
       b.addEventListener("click", () => {
         ovQuiz = b.getAttribute("data-ov-quiz") || "all";
@@ -1189,6 +1281,52 @@
         else scrollToArt(id, false);
       });
     });
+  }
+  // The overview is a normal scrolling page: it fills the visible stage width, scales with A−/A+
+  // like the reader (CSS zoom), and picks its column count from the width left after zoom.
+  function fitOverviewHeight() {
+    const el = $("overviewMap");
+    const sc = pageScroller();
+    if (!el || !sc || el.hidden) return;
+    const z = readerZoom || 1;
+    const w = Math.max(240, (sc.clientWidth - 2) / z);
+    el.style.width = w + "px";
+    el.style.minHeight = (sc.clientHeight / z) + "px";
+    const layout = el.dataset.layout || "fit";
+    const colW = layout === "scroll" ? 400 : 360;
+    const cols = Math.max(1, Math.min(3, Math.floor(w / colW)));
+    el.dataset.cols = String(cols);
+    scheduleOverviewRelayout();
+  }
+  // WebKit can keep stale card heights inside a CSS-zoomed subtree after a font swap or a
+  // zoom/column change (wrapped topics then poke below the card). Re-run layout once it settles.
+  let ovRelayoutTimer = 0;
+  function scheduleOverviewRelayout() {
+    clearTimeout(ovRelayoutTimer);
+    ovRelayoutTimer = setTimeout(relayoutOverview, 180);
+  }
+  function relayoutOverview() {
+    const el = $("overviewMap");
+    if (!el || el.hidden) return;
+    const stale = [...el.querySelectorAll(".ov-h")].some((h) => h.scrollHeight > h.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1);
+    if (!stale) return;
+    const anchor = readingAnchor();
+    el.style.display = "none";
+    void el.offsetHeight;
+    el.style.display = "";
+    holdAnchor(anchor);
+  }
+  if (document.fonts && document.fonts.addEventListener) {
+    document.fonts.addEventListener("loadingdone", () => scheduleOverviewRelayout());
+  }
+  window.addEventListener("resize", () => requestAnimationFrame(fitOverviewHeight));
+  if (window.ResizeObserver) {
+    let roSc = null;
+    const ro = new ResizeObserver(() => requestAnimationFrame(fitOverviewHeight));
+    setInterval(() => {
+      const sc = pageScroller();
+      if (sc && sc !== roSc) { if (roSc) ro.unobserve(roSc); roSc = sc; ro.observe(sc); }
+    }, 1000);
   }
   function jumpToOverview() {
     const el = $("overviewMap");
@@ -1227,16 +1365,27 @@
         if (art) items.push(art);
       }
     }
-    if (!items.length) {
-      $("sideBody").innerHTML = `<div class="side-empty">ไม่มีมาตราในแผนการท่องสำหรับเล่มนี้</div>`;
+    const idx = artIndex(book);
+    const mineItems = book.blocks.filter((b) => b.type === "article" && isMine(book, b.id));
+    if (!items.length && !mineItems.length) {
+      $("sideBody").innerHTML = `<div class="side-empty">ไม่มีมาตราในแผนการท่องสำหรับเล่มนี้ · แตะ ☆ ข้างมาตราเพื่อเพิ่มดาวของฉัน</div>`;
       return;
     }
-    $("sideBody").innerHTML = items
-      .map((art) => {
-        const short = art.codeShort || (art.code ? art.code : "");
-        return `<button type="button" class="bm-item plan" data-jump="${escapeAttr(art.id)}"><div class="mn">★ ${escapeHtml(short ? short + " " : "")}${escapeHtml(art.label)}</div><div class="wh">${escapeHtml(pathLabel(art) || "มาตราในแผนการท่อง")}</div></button>`;
-      })
-      .join("");
+    const row = (art, kind) => {
+      const short = art.codeShort || (art.code ? art.code : "");
+      return `<button type="button" class="bm-item ${kind}" data-jump="${escapeAttr(art.id)}"><div class="mn"><span class="st ${kind === "mine" ? "m" : "p"}">★</span> ${escapeHtml(short ? short + " " : "")}${escapeHtml(art.label)}</div><div class="wh">${escapeHtml(pathLabel(art) || (kind === "mine" ? "ดาวของฉัน" : "มาตราในแผนการท่อง"))}</div></button>`;
+    };
+    const html = [];
+    if (mineItems.length) {
+      html.push(`<div class="side-sub mine">ดาวของฉัน (${toThai(mineItems.length)})</div>`);
+      html.push(mineItems.map((a) => row(a, "mine")).join(""));
+    }
+    if (items.length) {
+      if (mineItems.length) html.push(`<div class="side-sub">ในแผน (${toThai(items.length)})</div>`);
+      html.push(items.map((a) => row(a, "plan")).join(""));
+    }
+    void idx;
+    $("sideBody").innerHTML = html.join("");
     $("sideBody").querySelectorAll("[data-jump]").forEach((el) => {
       el.addEventListener("click", () => {
         const b = blockById(current.book, el.getAttribute("data-jump"));
@@ -1270,15 +1419,29 @@
           `<div class="arts">${item.arts
             .map(
               (a) =>
-                `<span class="art${tocArtInPlan(book, a) ? " in-plan" : ""}" data-jump="${escapeAttr(a.id)}" title="${escapeAttr((a.code ? a.code + " " : "") + "มาตรา " + a.display)}">${tocArtInPlan(book, a) ? "★ " : ""}ม.${escapeHtml(a.display)}</span>`
+                (() => {
+                  const p = tocArtInPlan(book, a);
+                  const x = !p && examSet(book).has(a.id);
+                  const m = isMine(book, a.id);
+                  const st =
+                    (p ? `<span class="st p">★</span>` : "") + (x ? `<span class="st x">★</span>` : "") + (m ? `<span class="st m">★</span>` : "");
+                  return `<span class="art${p || x || m ? " in-plan" : ""}${x ? " is-exam" : ""}${m ? " is-mine" : ""}" data-jump="${escapeAttr(a.id)}" data-art-chip="1" title="${escapeAttr((a.code ? a.code + " " : "") + "มาตรา " + a.display + " · กดค้างเพื่อติดดาวของฉัน")}">${st}${st ? " " : ""}ม.${escapeHtml(a.display)}</span>`;
+                })()
             )
             .join("")}</div>`
         );
       }
     }
     $("sideBody").innerHTML = bits.join("") || `<div class="side-empty">ไม่มีสารบัญสำหรับเล่มนี้</div>`;
+    $("sideBody").querySelectorAll("[data-art-chip]").forEach((el) => bindChipLongPress(el, book));
     $("sideBody").querySelectorAll("[data-jump]").forEach((el) => {
-      el.addEventListener("click", () => {
+      el.addEventListener("click", (ev) => {
+        if (el._lpFired || Date.now() < lpSuppressUntil) {
+          el._lpFired = false;
+          ev.preventDefault();
+          ev.stopPropagation();
+          return;
+        }
         const id = el.getAttribute("data-jump");
         const b = blockById(current.book, id);
         if (b && b.type === "article") selectArt(b, true);
@@ -1287,6 +1450,39 @@
       });
     });
     highlightToc();
+  }
+  let lpSuppressUntil = 0;
+  function bindChipLongPress(el, book) {
+    let timer = null;
+    let sx = 0;
+    let sy = 0;
+    const clear = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+    };
+    el.addEventListener("pointerdown", (e) => {
+      sx = e.clientX;
+      sy = e.clientY;
+      el._lpFired = false;
+      clear();
+      timer = setTimeout(() => {
+        timer = null;
+        el._lpFired = true;
+        lpSuppressUntil = Date.now() + 700;
+        const id = el.getAttribute("data-jump");
+        const on = toggleMine(book, id);
+        if (navigator.vibrate) {
+          try { navigator.vibrate(15); } catch (err) {}
+        }
+        onMineToggled(book, id, on);
+      }, 520);
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (timer && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) clear();
+    });
+    el.addEventListener("pointerup", clear);
+    el.addEventListener("pointercancel", clear);
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
   }
   function highlightToc() {
     $("sideBody").querySelectorAll(".on").forEach((el) => el.classList.remove("on"));
@@ -1870,7 +2066,7 @@
     // Fill the stage beside สารบัญ (or the full stage in กว้าง).
     // Width is locked across zoom; only recomputed on stage size / orientation / กว้าง.
     const w = Math.max(280, avail - 4);
-    root.style.setProperty("--page-base-width", w + "px");
+    root.style.setProperty("--page-base-width", w + "px");    fitOverviewHeight();
   }
 
   function clampZoom(z) {
@@ -1887,41 +2083,74 @@
   let readerZoom = 1;
   let readerWide = false;
 
+  // Reading anchor = the line-level element at the top edge of the viewport (a paragraph of the
+  // first visible มาตรา, or a row of ภาพรวม) plus how far through it the top edge sits.
+  // It never uses activeArt: the tapped/jumped article may not be the one on screen.
+  function anchorCandidates(root, sel) {
+    return root ? [...root.querySelectorAll(sel)] : [];
+  }
+  function firstVisible(nodes, top) {
+    // nodes are in vertical order: binary search the first whose bottom passes the top edge
+    let lo = 0, hi = nodes.length - 1, ans = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const r = nodes[mid].getBoundingClientRect();
+      if (r.bottom > top + 1) { ans = mid; hi = mid - 1; } else lo = mid + 1;
+    }
+    return ans;
+  }
   function readingAnchor() {
     const scroller = pageScroller();
-    const page = $("page");
     if (!scroller) return null;
     const box = scroller.getBoundingClientRect();
+    const top = box.top;
     let el = null;
-    const root = page || scroller;
-    if (activeArt) el = root.querySelector("#" + CSS.escape(activeArt.id));
-    if (!el) {
-      const nodes = [...root.querySelectorAll(".artblock[data-art]")];
-      for (const n of nodes) {
-        const r = n.getBoundingClientRect();
-        if (r.bottom > box.top + 12) { el = n; break; }
-      }
-      if (!el && nodes.length) el = nodes[nodes.length - 1];
+    const ov = $("overviewMap");
+    const blocks = anchorCandidates($("page"), ".artblock");
+    let bi = firstVisible(blocks, top);
+    if (bi >= 0 && blocks[bi].getBoundingClientRect().top < box.bottom) {
+      const kids = [...blocks[bi].children].filter((c) => c.tagName === "P" || c.tagName === "DIV");
+      el = kids.find((c) => { const r = c.getBoundingClientRect(); return r.height > 0 && r.bottom > top + 1; }) || blocks[bi];
+    } else if (ov && !ov.hidden) {
+      const rows = anchorCandidates(ov, ".ov-top, .ov-hd, .ov-flow, .ov-row");
+      const k = firstVisible(rows, top);
+      if (k >= 0) el = rows[k];
     }
-    if (!el) return { id: null, relY: 0, relX: 0, scrollTop: scroller.scrollTop, scrollLeft: scroller.scrollLeft };
+    if (!el) return { el: null, scrollTop: scroller.scrollTop, scrollLeft: scroller.scrollLeft };
     const r = el.getBoundingClientRect();
-    return { id: el.id, relY: r.top - box.top, relX: r.left - box.left };
+    const frac = r.height > 0 ? (top - r.top) / r.height : 0;
+    const art = el.closest(".artblock");
+    return { el, artId: art ? art.id : null, frac, relY: r.top - top, relX: r.left - box.left };
   }
   function restoreAnchor(anchor) {
     if (!anchor) return;
     const scroller = pageScroller();
     if (!scroller) return;
-    if (!anchor.id) {
-      scroller.scrollTop = anchor.scrollTop || 0;
-      scroller.scrollLeft = anchor.scrollLeft || 0;
+    const el = anchor.el;
+    if (!el || !el.isConnected) {
+      if (!el) { scroller.scrollTop = anchor.scrollTop || 0; scroller.scrollLeft = anchor.scrollLeft || 0; }
       return;
     }
-    const el = document.getElementById(anchor.id);
-    if (!el) return;
     const box = scroller.getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    scroller.scrollTop += (r.top - box.top) - (anchor.relY || 0);
+    if (anchor.frac >= 0 && anchor.frac <= 1) {
+      // the same line of the same paragraph goes back to the top edge
+      scroller.scrollTop += (r.top + anchor.frac * r.height) - box.top;
+    } else {
+      scroller.scrollTop += (r.top - box.top) - anchor.relY;
+    }
     if (anchor.relX != null) scroller.scrollLeft += (r.left - box.left) - anchor.relX;
+  }
+  // Restore now (forces layout) and again while layout/fonts settle.
+  let anchorSeq = 0;
+  function holdAnchor(anchor) {
+    if (!anchor) return;
+    const seq = ++anchorSeq;
+    const run = () => { if (seq === anchorSeq) restoreAnchor(anchor); };
+    run();
+    requestAnimationFrame(() => { run(); requestAnimationFrame(run); });
+    setTimeout(run, 120);
+    setTimeout(run, 320);
   }
 
   function updateZoomChrome() {
@@ -1939,12 +2168,8 @@
     const root = $("view-reader");
     if (root) root.style.setProperty("--reader-zoom", String(readerZoom));
     updateZoomChrome();
-    if (anchor) {
-      requestAnimationFrame(() => {
-        restoreAnchor(anchor);
-        requestAnimationFrame(() => restoreAnchor(anchor));
-      });
-    }
+    fitOverviewHeight();
+    holdAnchor(anchor);
     if (!opts.live) {
       try { localStorage.setItem(ZOOM_KEY, String(readerZoom)); } catch (e) {}
     }
@@ -1975,12 +2200,7 @@
     try { localStorage.setItem(WIDE_KEY, readerWide ? "1" : "0"); } catch (e) {}
     applyTocVisibility();
     updatePageBaseWidth();
-    if (anchor) {
-      requestAnimationFrame(() => {
-        restoreAnchor(anchor);
-        requestAnimationFrame(() => restoreAnchor(anchor));
-      });
-    }
+    holdAnchor(anchor);
   }
   function openSidePanel() {
     if (readerWide) applyWide(false, { keep: true });
@@ -2428,7 +2648,7 @@
     if (root && !root.hidden) {
       const anchor = readingAnchor();
       updatePageBaseWidth();
-      if (anchor) requestAnimationFrame(() => restoreAnchor(anchor));
+      holdAnchor(anchor);
     }
   });
   window.addEventListener("online", syncOnline);

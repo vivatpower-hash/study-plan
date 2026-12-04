@@ -2,7 +2,7 @@
    Scope: /study-plan/laws/  — does not handle the plan or notebook apps.
    Network-first for same-origin GET, cache fallback for offline.
 */
-const VERSION = "laws-v1-12041210";
+const VERSION = "laws-v1-12041312";
 const CACHE = 'laws-app-' + VERSION;
 const CORE = [
   "./",
@@ -26,6 +26,34 @@ const CORE = [
   "./data/vocab.json",
   "./data/summaries/ppp_partnership.json",
   "./data/overviews/ppp_partnership.json",
+  "./data/overviews/ppp.json",
+  "./data/overviews/pvp.json",
+  "./data/overviews/pao.json",
+  "./data/overviews/pva.json",
+  "./data/overviews/ppp_person.json",
+  "./data/overviews/ppp_juract.json",
+  "./data/overviews/ppp_prescript.json",
+  "./data/overviews/ppp_oblig.json",
+  "./data/overviews/ppp_contract.json",
+  "./data/overviews/ppp_gestio.json",
+  "./data/overviews/ppp_tort.json",
+  "./data/overviews/ppp_sale.json",
+  "./data/overviews/ppp_hire.json",
+  "./data/overviews/ppp_hirework.json",
+  "./data/overviews/ppp_carriage.json",
+  "./data/overviews/ppp_loan.json",
+  "./data/overviews/ppp_surety.json",
+  "./data/overviews/ppp_warehouse.json",
+  "./data/overviews/ppp_agency.json",
+  "./data/overviews/ppp_compromise.json",
+  "./data/overviews/ppp_gambling.json",
+  "./data/overviews/ppp_account.json",
+  "./data/overviews/ppp_insurance.json",
+  "./data/overviews/ppp_bills.json",
+  "./data/overviews/ppp_assoc.json",
+  "./data/overviews/ppp_property.json",
+  "./data/overviews/ppp_family.json",
+  "./data/overviews/ppp_succession.json",
   "./data/books/pao.json",
   "./data/books/pva.json",
   "./data/books/khwaeng.json",
