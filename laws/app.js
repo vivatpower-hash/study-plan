@@ -1308,6 +1308,7 @@
   function relayoutOverview() {
     const el = $("overviewMap");
     if (!el || el.hidden) return;
+    if (pinchActive) { scheduleOverviewRelayout(); return; }   // never detach touch targets mid-gesture
     const stale = [...el.querySelectorAll(".ov-h")].some((h) => h.scrollHeight > h.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1);
     if (!stale) return;
     const anchor = readingAnchor();
@@ -2099,6 +2100,38 @@
     }
     return ans;
   }
+  // Anchor on the exact point under the fingers (pinch focal point): the line of text/row there,
+  // how far through it (frac, fracX) and where it sits on screen (x, y from the scroller corner).
+  function pointAnchor(fx, fy) {
+    const scroller = pageScroller();
+    if (!scroller) return null;
+    const box = scroller.getBoundingClientRect();
+    const ov = $("overviewMap");
+    let nodes;
+    if (ov && !ov.hidden && ov.getBoundingClientRect().top < fy) {
+      nodes = anchorCandidates(ov, ".ov-top, .ov-hd, .ov-flow, .ov-row");
+    } else {
+      nodes = [];
+      for (const b of anchorCandidates($("page"), ".artblock")) {
+        const r = b.getBoundingClientRect();
+        if (r.bottom < box.top - 50) continue;
+        if (r.top > box.bottom + 50) break;
+        for (const c of b.children) if ((c.tagName === "P" || c.tagName === "DIV") && c.getBoundingClientRect().height > 0) nodes.push(c);
+      }
+    }
+    let el = null, best = Infinity;
+    for (const n of nodes) {
+      const r = n.getBoundingClientRect();
+      if (!r.height || r.bottom < box.top - 400 || r.top > box.bottom + 400) continue;
+      const d = fy >= r.top && fy <= r.bottom ? 0 : Math.min(Math.abs(fy - r.top), Math.abs(fy - r.bottom));
+      if (d < best) { best = d; el = n; if (d === 0) break; }
+    }
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const cl = (v) => Math.max(0, Math.min(1, v));
+    return { el, hasPoint: true, frac: cl((fy - r.top) / r.height), fracX: cl((fx - r.left) / Math.max(1, r.width)),
+             y: fy - box.top, x: fx - box.left, artId: null, relY: 0, relX: 0 };
+  }
   function readingAnchor() {
     const scroller = pageScroller();
     if (!scroller) return null;
@@ -2112,9 +2145,19 @@
       const kids = [...blocks[bi].children].filter((c) => c.tagName === "P" || c.tagName === "DIV");
       el = kids.find((c) => { const r = c.getBoundingClientRect(); return r.height > 0 && r.bottom > top + 1; }) || blocks[bi];
     } else if (ov && !ov.hidden) {
-      const rows = anchorCandidates(ov, ".ov-top, .ov-hd, .ov-flow, .ov-row");
-      const k = firstVisible(rows, top);
-      if (k >= 0) el = rows[k];
+      // cards sit in CSS columns, so rows are not vertically sorted: take the leftmost row crossing the top edge
+      let bestL = Infinity;
+      for (const n of anchorCandidates(ov, ".ov-top, .ov-hd, .ov-flow, .ov-row")) {
+        const r = n.getBoundingClientRect();
+        if (r.height > 0 && r.top <= top + 1 && r.bottom > top + 1 && r.left < bestL) { bestL = r.left; el = n; }
+      }
+      if (!el) {
+        let bestT = Infinity;   // nothing crosses the edge exactly: the first row below it
+        for (const n of anchorCandidates(ov, ".ov-top, .ov-hd, .ov-flow, .ov-row")) {
+          const r = n.getBoundingClientRect();
+          if (r.height > 0 && r.top > top && r.top < bestT) { bestT = r.top; el = n; }
+        }
+      }
     }
     if (!el) return { el: null, scrollTop: scroller.scrollTop, scrollLeft: scroller.scrollLeft };
     const r = el.getBoundingClientRect();
@@ -2133,6 +2176,11 @@
     }
     const box = scroller.getBoundingClientRect();
     const r = el.getBoundingClientRect();
+    if (anchor.hasPoint) {
+      scroller.scrollTop += (r.top + anchor.frac * r.height) - (box.top + anchor.y);
+      scroller.scrollLeft += (r.left + anchor.fracX * r.width) - (box.left + anchor.x);
+      return;
+    }
     if (anchor.frac >= 0 && anchor.frac <= 1) {
       // the same line of the same paragraph goes back to the top edge
       scroller.scrollTop += (r.top + anchor.frac * r.height) - box.top;
@@ -2151,6 +2199,7 @@
     requestAnimationFrame(() => { run(); requestAnimationFrame(run); });
     setTimeout(run, 120);
     setTimeout(run, 320);
+    setTimeout(run, 700);
   }
 
   function updateZoomChrome() {
@@ -2228,48 +2277,106 @@
     }
   }
 
+  // Two-finger pinch (reader and ภาพรวม). One controller, driven by real touch events with Safari's
+  // gesture events as a fallback. The anchor is the exact text line/row under the fingers, captured
+  // once at the start and re-applied synchronously on every step (and while the reflow settles after
+  // the fingers lift). Native scrolling and native page zoom are frozen for the duration, so only
+  // our own scroll position moves the content.
+  let pinchActive = false;
   function bindReaderPinch() {
-    const target = $("pageScroll") || $("pageStage") || $("page");
-    if (!target || target._pinchBound) return;
-    target._pinchBound = true;
+    if (bindReaderPinch._bound) return;
+    bindReaderPinch._bound = true;
     let pinch = null;
-    function dist(a, b) {
-      return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const mid = (a, b) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
+    const readerOn = () => { const v = $("view-reader"); return v && !v.hidden; };
+    const inStage = (x, y) => {
+      const sc = $("pageScroll");
+      if (!sc) return false;
+      const r = sc.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    };
+    function begin(fx, fy, mode, d) {
+      const anchor = pointAnchor(fx, fy);
+      if (!anchor) return false;
+      pinch = { mode, startDist: d || 1, startZoom: readerZoom, anchor, lastTouch: Date.now(), fx, fy };
+      pinchActive = true;
+      const sc = $("pageScroll");
+      if (sc) sc.classList.add("pinching");
+      return true;
+    }
+    function update(scale, fx, fy) {
+      if (!pinch) return;
+      const sc = pageScroller();
+      const box = sc.getBoundingClientRect();
+      pinch.anchor.y = fy - box.top;      // fingers moving also pan the content with them
+      pinch.anchor.x = fx - box.left;
+      applyZoom(pinch.startZoom * scale, { live: true, anchor: pinch.anchor });
+    }
+    function finish() {
+      if (!pinch) return;
+      const anchor = pinch.anchor;
+      pinch = null;
+      applyZoom(readerZoom, { anchor });   // saves the zoom and re-holds the anchor while layout settles
+    }
+    function release() {
+      const sc = $("pageScroll");
+      if (sc) sc.classList.remove("pinching");
+      pinchActive = false;
     }
     function onStart(e) {
-      if (e.touches && e.touches.length === 2) {
-        const d = dist(e.touches[0], e.touches[1]);
-        if (d < 16) return;
-        pinch = { startDist: d, startZoom: readerZoom, anchor: readingAnchor() };
-      }
+      if (!readerOn()) return;
+      if (!e.touches || e.touches.length < 2) { anchorSeq++; return; }   // a new touch cancels pending anchor holds
+      if (pinch || e.touches.length !== 2) return;
+      const a = e.touches[0], b = e.touches[1];
+      const d = dist(a, b);
+      const m = mid(a, b);
+      if (d < 16 || !inStage(m.x, m.y)) return;
+      begin(m.x, m.y, "touch", d);
     }
     function onMove(e) {
-      if (!pinch || !e.touches || e.touches.length !== 2) return;
-      e.preventDefault();
-      const r = dist(e.touches[0], e.touches[1]) / pinch.startDist;
-      applyZoom(pinch.startZoom * r, { live: true, anchor: pinch.anchor });
+      if (!pinch || pinch.mode !== "touch") return;
+      if (!e.touches || e.touches.length !== 2) return;
+      if (e.cancelable) e.preventDefault();
+      pinch.lastTouch = Date.now();
+      const m = mid(e.touches[0], e.touches[1]);
+      update(dist(e.touches[0], e.touches[1]) / pinch.startDist, m.x, m.y);
     }
     function onEnd(e) {
-      if (!pinch) return;
-      if (!e.touches || e.touches.length < 2) {
-        applyZoom(readerZoom, { anchor: pinch.anchor });
-        pinch = null;
-      }
+      if (pinch && pinch.mode === "touch" && (!e.touches || e.touches.length < 2)) finish();
+      if (!e.touches || e.touches.length === 0) setTimeout(() => { if (!pinch) release(); }, 60);
     }
-    target.addEventListener("touchstart", onStart, { passive: true });
-    target.addEventListener("touchmove", onMove, { passive: false });
-    target.addEventListener("touchend", onEnd);
-    target.addEventListener("touchcancel", onEnd);
-    const blockGesture = (e) => e.preventDefault();
-    target.addEventListener("gesturestart", blockGesture);
-    target.addEventListener("gesturechange", blockGesture);
-    target.addEventListener("gestureend", blockGesture);
-    const blockDoc = (e) => {
-      if (!$("view-reader") || $("view-reader").hidden) return;
+    const opt = { passive: false, capture: true };
+    document.addEventListener("touchstart", onStart, { passive: true, capture: true });
+    document.addEventListener("touchmove", onMove, opt);
+    document.addEventListener("touchend", onEnd, { capture: true });
+    document.addEventListener("touchcancel", onEnd, { capture: true });
+    // Safari gesture events: block native page zoom; drive the zoom from them only if touch events are not arriving
+    document.addEventListener("gesturestart", (e) => {
+      if (!readerOn()) return;
       e.preventDefault();
-    };
-    document.addEventListener("gesturestart", blockDoc);
-    document.addEventListener("gesturechange", blockDoc);
+      if (!pinch) {
+        const fx = e.clientX != null && e.clientX > 0 ? e.clientX : innerWidth / 2;
+        const fy = e.clientY != null && e.clientY > 0 ? e.clientY : innerHeight / 2;
+        if (inStage(fx, fy)) begin(fx, fy, "gesture", 1);
+      }
+    }, { passive: false, capture: true });
+    document.addEventListener("gesturechange", (e) => {
+      if (!readerOn()) return;
+      e.preventDefault();
+      if (!pinch) return;
+      if (pinch.mode === "touch") {
+        if (Date.now() - pinch.lastTouch < 150) return;
+        pinch.mode = "gesture";
+        pinch.startZoom = readerZoom / (e.scale || 1);
+      }
+      const fx = e.clientX > 0 ? e.clientX : pinch.fx, fy = e.clientY > 0 ? e.clientY : pinch.fy;
+      update(e.scale || 1, fx, fy);
+    }, { passive: false, capture: true });
+    document.addEventListener("gestureend", (e) => {
+      if (readerOn()) e.preventDefault();
+      if (pinch && pinch.mode === "gesture") { finish(); setTimeout(() => { if (!pinch) release(); }, 60); }
+    }, { passive: false, capture: true });
   }
 
   /* ---------- goto / search ---------- */

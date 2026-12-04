@@ -451,7 +451,7 @@ button:disabled{opacity:.4}
 
 /* Tools: single row, scroll sideways on narrow screens */
 .tools{
-  flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
+  flex-wrap:wrap;row-gap:6px;overflow:visible;
   overscroll-behavior:none;
   min-height:44px;
   -webkit-overflow-scrolling:touch;
@@ -1487,21 +1487,15 @@ mark.hl-l{background:#DDD0F5}
 .ov-h,.ov-list,.ov-run,.ov-row,.ov-topic,.ov-hd,.ov-flow{min-width:0;max-width:100%}
 .ov-topic,.ov-hd .t,.ov-step{overflow-wrap:anywhere;word-break:normal}
 .ov-row{white-space:normal}
-.ov-list,.ov-run{grid-template-columns:minmax(0,1fr)}
-/* fit + partner: cards flow down N columns in code order, each card stays whole */
-.overview[data-layout="fit"] .ov-headings,
-.overview[data-layout="partner"] .ov-headings{display:block;column-gap:10px}
-.overview[data-layout="fit"] .ov-h,
-.overview[data-layout="partner"] .ov-h{display:block;width:100%;margin:0 0 8px;break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}
-.overview[data-cols="2"][data-layout="fit"] .ov-headings,
-.overview[data-cols="2"][data-layout="partner"] .ov-headings{column-count:2}
-.overview[data-cols="3"][data-layout="fit"] .ov-headings,
-.overview[data-cols="3"][data-layout="partner"] .ov-headings{column-count:3}
-/* scroll (big codes): one full-width card per heading, rows in N columns */
-.overview[data-layout="scroll"][data-cols="2"] .ov-list,
-.overview[data-layout="scroll"][data-cols="2"] .ov-run{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
-.overview[data-layout="scroll"][data-cols="3"] .ov-list,
-.overview[data-layout="scroll"][data-cols="3"] .ov-run{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px}
+/* ONE มาตรา per row, strictly top to bottom in section order, in every card of every book.
+   Wide screens put several whole cards side by side (CSS columns: a column fills top to bottom,
+   then the next column continues in หมวด order); rows themselves are never side by side. */
+.ov-list,.ov-run{display:block;grid-template-columns:none}
+.ov-row{display:flex;width:100%}
+.overview .ov-headings{display:block;column-gap:12px;column-count:1}
+.overview .ov-h{display:block;width:100%;margin:0 0 8px;break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}
+.overview[data-cols="2"] .ov-headings{column-count:2}
+.overview[data-cols="3"] .ov-headings{column-count:3}
 /* compact type for the map (scaled by zoom like the reader) */
 .ov-title{font-size:18px}
 .ov-h{padding:5px 8px 6px}
@@ -1547,3 +1541,13 @@ mark.hl-l{background:#DDD0F5}
 .dark .side-sub.mine{color:#FF8DB8}
 
 .overview[data-layout="partner"] .rgx{display:none}
+
+/* pinch: our own handler owns zoom + scroll; native pan/zoom must not move content under the fingers */
+.page-scroll *{touch-action:pan-x pan-y}
+.page-scroll.pinching{overflow:hidden !important;touch-action:none}
+.page-scroll.pinching *{touch-action:none}
+
+/* search results: rows keep their natural height (flex used to squash them so wrapped snippets overlapped) */
+.hits{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.hits > .hit{flex:0 0 auto;width:100%;min-width:0;text-align:left}
+.hit .sn,.hit .wh,.hit .mn{overflow-wrap:anywhere;min-width:0}
