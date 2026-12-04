@@ -77,6 +77,9 @@
           <span class="tb zoom-pct" id="zoomLabel" aria-live="polite">100%</span>
           <button type="button" class="tb" id="btnZoomIn" aria-label="ขยายตัวบท">A+</button>
         </div>
+        <div class="group" id="ovGroup" hidden>
+          <button type="button" class="tb" id="btnOverview" aria-label="ไปภาพรวมท้ายเล่ม" title="ภาพรวมท้ายเล่ม">ภาพรวม</button>
+        </div>
         <div class="group" id="wideGroup">
           <button type="button" class="tb" id="btnWide" aria-pressed="false" aria-label="เต็มความกว้าง — ซ่อนสารบัญ" title="เต็มความกว้าง">กว้าง</button>
         </div>
@@ -141,6 +144,7 @@
             <div class="page-slot">
               <div class="page" id="page"></div>
             </div>
+            <section class="overview" id="overviewMap" hidden></section>
           </div>
         </div>
       </div>

@@ -43,6 +43,8 @@
   let sideMode = "toc"; // toc | bm
   const summaries = new Map();
   let sumOpen = localStorage.getItem(SUM_OPEN_KEY) !== "0";
+  const overviews = new Map();
+  let ovQuiz = "all";
   let gotoCode = null; // for evidence book
   let searchOpen = false;
 
@@ -707,6 +709,10 @@
     renderPage(book);
     renderSide();
     loadSummary(book.id).then(() => renderSumBox());
+    loadOverview(book.id).then(() => {
+      renderOverview();
+      if (sideMode === "toc") renderToc();
+    });
 
     let art = null;
     if (route.art) {
@@ -1025,6 +1031,185 @@
       });
     });
   }
+
+  async function loadOverview(bookId) {
+    if (overviews.has(bookId)) return overviews.get(bookId);
+    try {
+      const res = await fetch("data/overviews/" + bookId + ".json");
+      if (!res.ok) {
+        overviews.set(bookId, null);
+        return null;
+      }
+      const data = await res.json();
+      overviews.set(bookId, data);
+      return data;
+    } catch (e) {
+      overviews.set(bookId, null);
+      return null;
+    }
+  }
+  function artKeyParts(k) {
+    const m = String(k).match(/^(\d+)(?:\/(\d+))?/);
+    return m ? [Number(m[1]), Number(m[2] || 0)] : [9999, 0];
+  }
+  function keysConsecutive(a, b) {
+    const [a1, a2] = artKeyParts(a);
+    const [b1, b2] = artKeyParts(b);
+    if (a1 === b1 && b2 === a2 + 1) return true;
+    if (a2 === 0 && b2 === 0 && b1 === a1 + 1) return true;
+    return false;
+  }
+  function clusterSections(secs) {
+    const runs = [];
+    let cur = [];
+    for (const s of secs || []) {
+      if (cur.length && keysConsecutive(cur[cur.length - 1].key, s.key)) cur.push(s);
+      else {
+        if (cur.length) runs.push(cur);
+        cur = [s];
+      }
+    }
+    if (cur.length) runs.push(cur);
+    return runs;
+  }
+  function overviewFamilyForKey(key) {
+    const data = current && overviews.get(current.book.id);
+    if (!data || !key) return "";
+    const v = artKeyParts(key);
+    const cmp = (p, q) => (p[0] - q[0]) || (p[1] - q[1]);
+    for (const h of data.headings || []) {
+      if (cmp(v, artKeyParts(h.from)) >= 0 && cmp(v, artKeyParts(h.to)) <= 0) return h.family || h.id || "";
+    }
+    return "";
+  }
+  function tocTintClass(item) {
+    if (item && item.arts && item.arts[0] && item.arts[0].key) return overviewFamilyForKey(item.arts[0].key);
+    const title = ((item && item.label) || "") + " " + ((item && item.title) || "");
+    if (/ห้างหุ้นส่วนจำกัด/.test(title)) return "limited";
+    if (/จดทะเบียนห้าง|ควบห้างหุ้นส่วนจดทะเบียน/.test(title)) return "register";
+    if (/เลิกและชำระบัญชีห้างหุ้นส่วนสามัญ|ห้างหุ้นส่วนสามัญ|บทวิเคราะห์|ผู้เป็นหุ้นส่วน/.test(title)) return "ordinary";
+    if (/บทเบ็ดเสร็จทั่วไป/.test(title) && !/วิธีจัดการ/.test(title)) return "general";
+    if (/ชำระบัญชีห้างหุ้นส่วนจดทะเบียน|ถอนทะเบียน|เลิกบริษัท|ควบรวมบริษัท|แปรสภาพ|หนังสือบอกกล่าว|บริษัทร้าง/.test(title)) return "end";
+    if (/บริษัทจำกัด|สภาพและการตั้ง|ผู้ถือหุ้น|กรรมการ|ประชุมใหญ่|งบดุล|เงินปันผล|สอบบัญชี|การตรวจ|เพิ่มทุน|หุ้นกู้|วิธีจัดการ/.test(title)) return "company";
+    return "";
+  }
+  function ovDisplay(book, key) {
+    const art = sumArtByKey(book, key);
+    return (art && art.display) || toThai(key);
+  }
+  function renderOverview() {
+    const el = $("overviewMap");
+    const btnWrap = $("ovGroup");
+    const book = current && current.book;
+    const data = book ? overviews.get(book.id) : null;
+    if (!el) return;
+    if (!data || !data.headings || !data.headings.length) {
+      el.hidden = true;
+      el.innerHTML = "";
+      if (btnWrap) btnWrap.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    if (btnWrap) btnWrap.hidden = false;
+    el.classList.toggle("hide-topic", ovQuiz === "topic");
+    el.classList.toggle("hide-num", ovQuiz === "num");
+    const range = "ม." + ovDisplay(book, data.rangeFrom) + "–" + ovDisplay(book, data.rangeTo);
+    const total = data.headings.reduce((n, h) => n + ((h.sections && h.sections.length) || 0), 0);
+    const bits = [];
+    bits.push(
+      `<div class="ov-top">` +
+        `<h2 class="ov-title"><span class="ov-kicker">ท้ายเล่ม</span> ${escapeHtml(data.title || "ภาพรวม")} ${escapeHtml(book.short || "")}</h2>` +
+        `<div class="ov-range">${escapeHtml(range)} · ${toThai(total)} มาตราสำคัญ</div>` +
+        `<div class="ov-quiz" role="group" aria-label="ซ่อนเพื่อท่อง">` +
+        `<button type="button" data-ov-quiz="all"${ovQuiz === "all" ? ' class="on"' : ""}>แสดงทั้งหมด</button>` +
+        `<button type="button" data-ov-quiz="topic"${ovQuiz === "topic" ? ' class="on"' : ""}>ซ่อนเรื่อง</button>` +
+        `<button type="button" data-ov-quiz="num"${ovQuiz === "num" ? ' class="on"' : ""}>ซ่อนเลข</button>` +
+        `</div></div>`
+    );
+    bits.push(`<div class="ov-headings">`);
+    for (const h of data.headings) {
+      const n = (h.sections || []).length;
+      const count = n ? "มาตราสำคัญ " + toThai(n) + " มาตรา" : "ช่วงท้ายเล่ม";
+      bits.push(`<article class="ov-h ${escapeAttr(h.family || h.id)}" data-id="${escapeAttr(h.id)}">`);
+      bits.push(`<div class="ov-hd"><span class="t">${escapeHtml(h.title)}</span><span class="n">${escapeHtml(count)}</span></div>`);
+      if (h.flow && h.flow.length) {
+        bits.push(
+          `<div class="ov-flow">` +
+            h.flow
+              .map((s) => {
+                const rg =
+                  "ม." +
+                  ovDisplay(book, s.from) +
+                  (s.to && s.to !== s.from ? "–" + ovDisplay(book, s.to) : "");
+                return `<span class="ov-step"><span class="rg">${escapeHtml(rg)}</span> ${escapeHtml(s.label)}</span>`;
+              })
+              .join("") +
+            `</div>`
+        );
+      }
+      if (n) {
+        const runs = clusterSections(h.sections);
+        bits.push(`<div class="ov-list">`);
+        for (const run of runs) {
+          const wrap = run.length >= 2;
+          if (wrap) bits.push(`<div class="ov-run">`);
+          for (const s of run) {
+            const art = sumArtByKey(book, s.key);
+            const id = art ? art.id : "";
+            const star = s.plan ? `<span class="ov-star">★</span>` : "";
+            bits.push(
+              `<button type="button" class="ov-row${s.plan ? " plan" : ""}" data-jump="${escapeAttr(id)}">` +
+                `<span class="ov-num">${star}ม.${escapeHtml(ovDisplay(book, s.key))}</span>` +
+                `<span class="ov-topic">${escapeHtml(s.topic)}</span>` +
+                `</button>`
+            );
+          }
+          if (wrap) bits.push(`</div>`);
+        }
+        bits.push(`</div>`);
+      } else {
+        bits.push(`<div class="ov-empty">ไม่มีมาตราในแผนหรือชุดที่ออกบ่อย</div>`);
+      }
+      bits.push(`</article>`);
+    }
+    bits.push(`</div>`);
+    el.innerHTML = bits.join("");
+    el.querySelectorAll("[data-ov-quiz]").forEach((b) => {
+      b.addEventListener("click", () => {
+        ovQuiz = b.getAttribute("data-ov-quiz") || "all";
+        renderOverview();
+      });
+    });
+    el.querySelectorAll("[data-jump]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const id = b.getAttribute("data-jump");
+        if (!id || !current) return;
+        const art = blockById(current.book, id);
+        if (art && art.type === "article") selectArt(art, true);
+        else scrollToArt(id, false);
+      });
+    });
+  }
+  function jumpToOverview() {
+    const el = $("overviewMap");
+    if (!el || el.hidden) {
+      toast("เล่มนี้ยังไม่มีภาพรวม");
+      return;
+    }
+    closeTocIfNarrow();
+    const sc = pageScroller();
+    const go = () => {
+      if (!sc) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      sc.scrollLeft = 0;
+      const top = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+      sc.scrollTo({ top: Math.max(0, top), left: 0, behavior: "smooth" });
+    };
+    requestAnimationFrame(go);
+  }
+
   function renderPlanList() {
     $("sideBody").scrollTop = 0;
     const book = current.book;
@@ -1071,12 +1256,14 @@
     const bits = [];
     for (const item of book.toc || []) {
       const label = [item.label, item.title].filter(Boolean).join(" ");
+      const tint = tocTintClass(item);
+      const tintCls = tint ? " ov-tint " + tint : "";
       if (item.level === "code" || item.level === "pak" || item.level === "trans") {
-        bits.push(`<div class="g${item.level === "code" ? " code" : ""}" role="button" data-jump="${escapeAttr(item.id)}">${escapeHtml(label)}</div>`);
+        bits.push(`<div class="g${item.level === "code" ? " code" : ""}${tintCls}" role="button" data-jump="${escapeAttr(item.id)}">${escapeHtml(label)}</div>`);
       } else if (item.level === "lak" || item.level === "title") {
-        bits.push(`<div class="i" role="button" data-jump="${escapeAttr(item.id)}">${escapeHtml(label)}</div>`);
+        bits.push(`<div class="i${tintCls}" role="button" data-jump="${escapeAttr(item.id)}">${escapeHtml(label)}</div>`);
       } else {
-        bits.push(`<div class="i2" role="button" data-jump="${escapeAttr(item.id)}">${escapeHtml(label)}</div>`);
+        bits.push(`<div class="i2${tintCls}" role="button" data-jump="${escapeAttr(item.id)}">${escapeHtml(label)}</div>`);
       }
       if (item.arts && item.arts.length && item.arts.length <= 40) {
         bits.push(
@@ -2136,6 +2323,9 @@
     }
   });
   $("btnCloseSearch").addEventListener("click", closeSearch);
+  if ($("btnOverview")) {
+    $("btnOverview").addEventListener("click", jumpToOverview);
+  }
   $("tabToc").addEventListener("click", () => {
     sideMode = "toc";
     openSidePanel();
