@@ -1846,6 +1846,7 @@
   }
   function setHlMode(on) {
     hlOn = !!on;
+    { const st = $("pageScroll"); if (st && st._hlTouch) st._hlTouch(hlOn); }
     if (!hlOn) hlErase = false;
     const root = $("view-reader");
     if (root) {
@@ -2038,10 +2039,20 @@
     stage.addEventListener("pointermove", onPointerMove, { passive: false });
     stage.addEventListener("pointerup", onPointerUp, { passive: false });
     stage.addEventListener("pointercancel", cancelStroke);
-    stage.addEventListener("touchstart", onTouchStart, { passive: false });
-    stage.addEventListener("touchmove", onTouchMove, { passive: false });
-    stage.addEventListener("touchend", onTouchEnd, { passive: false });
     stage.addEventListener("touchcancel", cancelStroke);
+    // Non-passive touch listeners make iOS wait for JS on every finger move, i.e. sticky scrolling.
+    // They are only needed to swallow Apple-Pencil strokes / erase taps, so they exist ONLY while the pen is on.
+    let touchBound = false;
+    stage._hlTouch = (on) => {
+      on = !!on;
+      if (on === touchBound) return;
+      touchBound = on;
+      const f = on ? "addEventListener" : "removeEventListener";
+      stage[f]("touchstart", onTouchStart, { passive: false });
+      stage[f]("touchmove", onTouchMove, { passive: false });
+      stage[f]("touchend", onTouchEnd, { passive: false });
+    };
+    stage._hlTouch(hlOn);
 
     document.addEventListener("selectstart", (e) => {
       if (!hlOn) return;
@@ -2191,11 +2202,12 @@
   }
   // Restore now (forces layout) and again while layout/fonts settle.
   let anchorSeq = 0;
-  function holdAnchor(anchor) {
+  function holdAnchor(anchor, live) {
     if (!anchor) return;
     const seq = ++anchorSeq;
     const run = () => { if (seq === anchorSeq) restoreAnchor(anchor); };
     run();
+    if (live) return;                  // mid-pinch: the next frame re-pins it, no timers piling up
     requestAnimationFrame(() => { run(); requestAnimationFrame(run); });
     setTimeout(run, 120);
     setTimeout(run, 320);
@@ -2218,7 +2230,7 @@
     if (root) root.style.setProperty("--reader-zoom", String(readerZoom));
     updateZoomChrome();
     fitOverviewHeight();
-    holdAnchor(anchor);
+    holdAnchor(anchor, !!opts.live);
     if (!opts.live) {
       try { localStorage.setItem(ZOOM_KEY, String(readerZoom)); } catch (e) {}
     }
@@ -2283,10 +2295,13 @@
   // the fingers lift). Native scrolling and native page zoom are frozen for the duration, so only
   // our own scroll position moves the content.
   let pinchActive = false;
+  let anchorHoldUntil = 0;
   function bindReaderPinch() {
     if (bindReaderPinch._bound) return;
     bindReaderPinch._bound = true;
     let pinch = null;
+    let watchdog = 0;
+    let raf = 0, pending = null;
     const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
     const mid = (a, b) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
     const readerOn = () => { const v = $("view-reader"); return v && !v.hidden; };
@@ -2296,61 +2311,93 @@
       const r = sc.getBoundingClientRect();
       return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
     };
+    // The scroll lock is only ever held while a pinch is alive, and always has a way out.
+    function release() {
+      pinch = null;
+      pending = null;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      clearInterval(watchdog); watchdog = 0;
+      const sc = $("pageScroll");
+      if (sc) sc.classList.remove("pinching");
+      pinchActive = false;
+    }
     function begin(fx, fy, mode, d) {
       const anchor = pointAnchor(fx, fy);
       if (!anchor) return false;
       pinch = { mode, startDist: d || 1, startZoom: readerZoom, anchor, lastTouch: Date.now(), fx, fy };
       pinchActive = true;
       const sc = $("pageScroll");
-      if (sc) sc.classList.add("pinching");
+      if (sc) sc.classList.add("pinching");        // overflow:hidden only: our code owns the scroll position during the pinch
+      clearInterval(watchdog);
+      watchdog = setInterval(() => { if (!pinch || Date.now() - pinch.lastTouch > 1200) release(); }, 400);   // lost touchend/cancel
       return true;
     }
-    function update(scale, fx, fy) {
-      if (!pinch) return;
-      const sc = pageScroller();
-      const box = sc.getBoundingClientRect();
+    function apply() {
+      raf = 0;
+      if (!pinch || !pending) return;
+      const { scale, fx, fy } = pending; pending = null;
+      const box = pageScroller().getBoundingClientRect();
       pinch.anchor.y = fy - box.top;      // fingers moving also pan the content with them
       pinch.anchor.x = fx - box.left;
       applyZoom(pinch.startZoom * scale, { live: true, anchor: pinch.anchor });
     }
+    function update(scale, fx, fy) {          // one layout pass per frame, however fast touchmove fires
+      if (!pinch) return;
+      pinch.lastTouch = Date.now();
+      pending = { scale, fx, fy };
+      if (!raf) raf = requestAnimationFrame(apply);
+    }
     function finish() {
       if (!pinch) return;
       const anchor = pinch.anchor;
-      pinch = null;
-      applyZoom(readerZoom, { anchor });   // saves the zoom and re-holds the anchor while layout settles
-    }
-    function release() {
-      const sc = $("pageScroll");
-      if (sc) sc.classList.remove("pinching");
-      pinchActive = false;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (pending) {
+        const box = pageScroller().getBoundingClientRect();
+        anchor.y = pending.fy - box.top; anchor.x = pending.fx - box.left;
+        applyZoom(pinch.startZoom * pending.scale, { live: true, anchor });
+        pending = null;
+      }
+      release();                               // unlock first: a finger that is still down scrolls natively
+      applyZoom(readerZoom, { anchor });       // saves the zoom and holds the anchor while layout settles
+      anchorHoldUntil = Date.now() + 750;
     }
     function onStart(e) {
       if (!readerOn()) return;
-      if (!e.touches || e.touches.length < 2) { anchorSeq++; return; }   // a new touch cancels pending anchor holds
-      if (pinch || e.touches.length !== 2) return;
+      const n = e.touches ? e.touches.length : 0;
+      if (n < 2) { anchorSeq++; anchorHoldUntil = 0; if (pinch || pinchActive) release(); return; }  // a fresh single touch can never inherit a lock
+      if (n !== 2) return;
+      if (pinch) release();                     // stale pinch from a lost end event
       const a = e.touches[0], b = e.touches[1];
       const d = dist(a, b);
       const m = mid(a, b);
       if (d < 16 || !inStage(m.x, m.y)) return;
       begin(m.x, m.y, "touch", d);
     }
+    // passive: never blocks scrolling. Single-finger moves cost one compare.
     function onMove(e) {
-      if (!pinch || pinch.mode !== "touch") return;
-      if (!e.touches || e.touches.length !== 2) return;
-      if (e.cancelable) e.preventDefault();
-      pinch.lastTouch = Date.now();
+      if (!pinch) {
+        if (anchorHoldUntil) { anchorSeq++; anchorHoldUntil = 0; }   // user scrolls: stop re-pinning the old anchor
+        return;
+      }
+      if (pinch.mode !== "touch") return;
+      const n = e.touches ? e.touches.length : 0;
+      if (n !== 2) return;
       const m = mid(e.touches[0], e.touches[1]);
       update(dist(e.touches[0], e.touches[1]) / pinch.startDist, m.x, m.y);
     }
     function onEnd(e) {
-      if (pinch && pinch.mode === "touch" && (!e.touches || e.touches.length < 2)) finish();
-      if (!e.touches || e.touches.length === 0) setTimeout(() => { if (!pinch) release(); }, 60);
+      const n = e.touches ? e.touches.length : 0;
+      if (pinch && pinch.mode === "touch" && (n < 2 || e.type === "touchcancel")) finish();
+      else if (n === 0 && pinchActive) release();
     }
-    const opt = { passive: false, capture: true };
-    document.addEventListener("touchstart", onStart, { passive: true, capture: true });
-    document.addEventListener("touchmove", onMove, opt);
-    document.addEventListener("touchend", onEnd, { capture: true });
-    document.addEventListener("touchcancel", onEnd, { capture: true });
+    const P = { passive: true, capture: true };
+    document.addEventListener("touchstart", onStart, P);
+    document.addEventListener("touchmove", onMove, P);
+    document.addEventListener("touchend", onEnd, P);
+    document.addEventListener("touchcancel", onEnd, P);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) release(); });
+    window.addEventListener("pagehide", release);
+    window.addEventListener("blur", release);
     // Safari gesture events: block native page zoom; drive the zoom from them only if touch events are not arriving
     document.addEventListener("gesturestart", (e) => {
       if (!readerOn()) return;
@@ -2375,7 +2422,7 @@
     }, { passive: false, capture: true });
     document.addEventListener("gestureend", (e) => {
       if (readerOn()) e.preventDefault();
-      if (pinch && pinch.mode === "gesture") { finish(); setTimeout(() => { if (!pinch) release(); }, 60); }
+      if (pinch && pinch.mode === "gesture") finish();
     }, { passive: false, capture: true });
   }
 

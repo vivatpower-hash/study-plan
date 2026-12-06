@@ -2,7 +2,7 @@
    Scope: /study-plan/laws/  — does not handle the plan or notebook apps.
    Network-first for same-origin GET, cache fallback for offline.
 */
-const VERSION = "laws-v1-12041428";
+const VERSION = "laws-v1-12060210";
 const CACHE = 'laws-app-' + VERSION;
 const CORE = [
   "./",

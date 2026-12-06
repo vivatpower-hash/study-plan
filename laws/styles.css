@@ -1544,8 +1544,7 @@ mark.hl-l{background:#DDD0F5}
 
 /* pinch: our own handler owns zoom + scroll; native pan/zoom must not move content under the fingers */
 .page-scroll *{touch-action:pan-x pan-y}
-.page-scroll.pinching{overflow:hidden !important;touch-action:none}
-.page-scroll.pinching *{touch-action:none}
+.page-scroll.pinching{overflow:hidden !important}
 
 /* search results: rows keep their natural height (flex used to squash them so wrapped snippets overlapped) */
 .hits{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
