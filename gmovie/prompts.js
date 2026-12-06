@@ -12,7 +12,24 @@
     if (lang === "en") return arr.slice(0, -1).join(", ") + " and " + arr[arr.length - 1];
     return arr.slice(0, -1).join(" ") + " และ" + arr[arr.length - 1];
   }
-  function actionOf(shot, lang) { return clean(lang === "en" ? (shot.actionEn || shot.action) : (shot.action || shot.actionEn)); }
+  function raw(s) { return String(s == null ? "" : s).trim(); }
+  function sceneOpts(ctx) { return (ctx && ctx.scene && ctx.scene.opts) || {}; }
+  function customPlace(ctx) { const o = sceneOpts(ctx); return o.place === "custom" ? raw(o.placeCustom) : ""; }
+  function customHeat(ctx) { const o = sceneOpts(ctx); return o.heat === "custom" ? raw(o.heatCustom) : ""; }
+  function actionOf(shot, lang, ctx) {
+    let a = clean(lang === "en" ? (shot.actionEn || shot.action) : (shot.action || shot.actionEn));
+    const mood = customHeat(ctx);
+    if (mood) a = a ? (a + (lang === "en" ? " Mood: " : " โทน: ") + mood) : mood;
+    return a;
+  }
+  function settingText(ctx, en, nameOnly) {
+    const custom = customPlace(ctx), det = clean(ctx.scene && ctx.scene.detail);
+    if (custom) return [custom, det].filter(Boolean).join(en ? ", " : " ");
+    const loc = ctx.locById && ctx.locById[ctx.scene.locationId];
+    if (!loc) return det || "";
+    const name = nameOnly ? loc.name : [loc.name, clean(loc.text)].filter(Boolean).join(en ? ": " : " ");
+    return [name, det].filter(Boolean).join(en ? ", " : " ");
+  }
   function posOf(ctx, id) {
     const p = (ctx.scene.positions || {})[id];
     if (p) return p;
@@ -21,7 +38,7 @@
     if (r.B === id) return "right";
     return "center";
   }
-  function lightOf(shot, lang) { return L(D.LIGHTS, shot.light || "key", lang); }
+  function lightOf(shot, lang, ctx) { const t = L(D.LIGHTS, shot.light || "key", lang); const mood = customHeat(ctx); return mood ? t + (lang === "en" ? "; " : " ") + mood : t; }
 
   /* reference list for one Seedream request: characters in shot, then location; refOff removes items */
   function seedreamRefs(shot, ctx) {
@@ -71,15 +88,12 @@
       if (pos) bits.push(pos);
       return bits.join(en ? ", " : " ");
     }).filter(Boolean);
-    const act = actionOf(shot, lang);
+    const act = actionOf(shot, lang, ctx);
     if (who.length) parts.push(en ? `${who.join("; ")}. ${act}.` : `${who.join(" / ")} — ${act}`);
     else if (act) parts.push(en ? act + "." : act);
-    if (loc) {
-      const locTxt = locRef ? loc.name : [loc.name, clean(loc.text)].filter(Boolean).join(en ? ": " : " ");
-      const det = clean(ctx.scene.detail);
-      parts.push(en ? `Setting: ${locTxt}${det ? ", " + det : ""}.` : `สถานที่: ${locTxt}${det ? " " + det : ""}`);
-    } else if (clean(ctx.scene.detail)) parts.push(en ? clean(ctx.scene.detail) + "." : clean(ctx.scene.detail));
-    parts.push(en ? `${L(D.LENSES, shot.lens, lang)}. Lighting: ${lightOf(shot, lang)}.` : `${L(D.LENSES, shot.lens, lang)} แสง: ${lightOf(shot, lang)}`);
+    const set = settingText(ctx, en, locRef);
+    if (set) parts.push(en ? `Setting: ${set}.` : `สถานที่: ${set}`);
+    parts.push(en ? `${L(D.LENSES, shot.lens, lang)}. Lighting: ${lightOf(shot, lang, ctx)}.` : `${L(D.LENSES, shot.lens, lang)} แสง: ${lightOf(shot, lang, ctx)}`);
     if (clean(ctx.style)) parts.push(en ? `Style: ${clean(ctx.style)}.` : `สไตล์: ${clean(ctx.style)}`);
     if (clean(shot.text)) parts.push(en ? `The visible text reads "${clean(shot.text)}".` : `ข้อความในภาพเขียนว่า "${clean(shot.text)}"`);
     parts.push(en ? "Keep faces, wardrobe and location consistent with the references. No extra people, no subtitles, no watermark."
@@ -90,7 +104,7 @@
   function grok(shot, ctx, lang) {
     const en = lang === "en";
     const nm = names(shot.chars || [], ctx);
-    const act = actionOf(shot, lang);
+    const act = actionOf(shot, lang, ctx);
     const posTxt = (shot.chars || []).length > 1
       ? shot.chars.map((id) => { const c = ctx.charById[id]; if (!c) return ""; const p = posOf(ctx, id);
           return en ? `${c.name} ${p === "left" ? "on the left" : p === "right" ? "on the right" : "in the center"}` : `${c.name}${p === "left" ? "ซ้าย" : p === "right" ? "ขวา" : "กลาง"}`; }).filter(Boolean).join(en ? ", " : " ")
@@ -99,14 +113,14 @@
     const dur = +shot.dur || 3;
     if (en) return [
       `Use this still as the first frame. ${dur} seconds, one continuous shot.`,
-      `Locked: ${nm.length ? joinNames(nm, "en") + "'s faces, hair and wardrobe, " : ""}${posTxt ? posTxt + ", " : ""}the location and the lighting.`,
+      `Locked: ${nm.length ? joinNames(nm, "en") + "'s faces, hair and wardrobe, " : ""}${posTxt ? posTxt + ", " : ""}${customPlace(ctx) || "the location"} and the lighting.`,
       `Moves: ${act}.`,
       `Camera: ${move}, ${size}.`,
       `First second holds the frame, the middle performs the action, the last second holds the final pose. No cut, no new people.`
     ].join("\n");
     return [
       `ใช้ภาพนิ่งนี้เป็นเฟรมแรก ยาว ${dur} วินาที ช็อตเดียวต่อเนื่อง`,
-      `ล็อก: ${nm.length ? "ใบหน้า ผม ชุดของ" + joinNames(nm, "th") + " " : ""}${posTxt ? "ตำแหน่ง " + posTxt + " " : ""}สถานที่ และแสง`,
+      `ล็อก: ${nm.length ? "ใบหน้า ผม ชุดของ" + joinNames(nm, "th") + " " : ""}${posTxt ? "ตำแหน่ง " + posTxt + " " : ""}${customPlace(ctx) || "สถานที่"} และแสง`,
       `ขยับ: ${act}`,
       `กล้อง: ${move} ${size}`,
       `วินาทีแรกคงเฟรม กลางคลิปทำแอ็กชัน วินาทีสุดท้ายคงท่านิ่ง ห้ามตัดฉาก ห้ามมีคนใหม่`
@@ -186,7 +200,7 @@
     if (clean(shot.endState)) return clean(shot.endState);
     const pos = present.map((id) => { const c = ctx.charById[id]; if (!c) return "";
       return en ? `${c.name} ${D.POSITIONS[posOf(ctx, id)][1]}` : `${c.name}อยู่${D.POSITIONS[posOf(ctx, id)][0]}`; }).filter(Boolean);
-    const act = actionOf(shot, lang);
+    const act = actionOf(shot, lang, ctx);
     return en ? `${pos.length ? pos.join("; ") + ". " : ""}The action "${act}" is complete and held still; props stay where they are.`
               : `${pos.length ? pos.join(" ") + " " : ""}แอ็กชัน "${act}" ทำเสร็จแล้วและคงท่านิ่ง พร็อพอยู่ตำแหน่งเดิม`;
   }
@@ -212,11 +226,11 @@
     out.push("");
     // OVERALL LOOK
     out.push(en ? "[OVERALL LOOK]" : "[ภาพรวมโทนภาพ]");
-    const scn = [loc ? [loc.name, clean(loc.text)].filter(Boolean).join(en ? ": " : " ") : "", clean(ctx.scene.detail)].filter(Boolean).join(en ? ", " : " ");
+    const scn = settingText(ctx, en, false);
     const sound = clean(ctx.scene.sound) || (en ? "natural ambience of the scene, no dialogue, no music" : "เสียงบรรยากาศจริงของฉาก ไม่มีบทพูด ไม่มีเพลง");
     out.push(en
-      ? `${/live[- ]action/i.test(ctx.style || "") ? "" : "Live-action short film; "}${clean(ctx.style) || "cinematic, natural color, shallow depth of field"}. Scene: ${scn || "as in the reference images"}. Sound: ${sound}.`
-      : `${/คนแสดงจริง/.test(ctx.style || "") ? "" : "ภาพคนแสดงจริง หนังสั้น "}${clean(ctx.style) || "โทนภาพยนตร์ สีธรรมชาติ ชัดตื้น"} ฉาก: ${scn || "ตามภาพอ้างอิง"} เสียง: ${sound}`);
+      ? `${/live[- ]action/i.test(ctx.style || "") ? "" : "Live-action short film; "}${clean(ctx.style) || "cinematic, natural color, shallow depth of field"}. Scene: ${scn || "as in the reference images"}. Sound: ${sound}.${customHeat(ctx) ? " Mood and lighting: " + customHeat(ctx) + "." : ""}`
+      : `${/คนแสดงจริง/.test(ctx.style || "") ? "" : "ภาพคนแสดงจริง หนังสั้น "}${clean(ctx.style) || "โทนภาพยนตร์ สีธรรมชาติ ชัดตื้น"} ฉาก: ${scn || "ตามภาพอ้างอิง"} เสียง: ${sound}${customHeat(ctx) ? (en ? " Mood and lighting: " : " โทนและแสง: ") + customHeat(ctx) : ""}`);
     out.push("");
     // CHARACTER & SPATIAL CONTINUITY
     out.push(en ? "[CHARACTER AND SPATIAL CONTINUITY]" : "[ความต่อเนื่องตัวละครและพื้นที่]");
@@ -252,14 +266,14 @@
       const focusName = present.length ? ctx.charById[present[0]].name : "";
       out.push(en ? `Shot ${i + 1} | ${fmt(p.from)}-${fmt(p.to)} | Duration ${(p.units / 2).toFixed(1)}s | Reference image ${i + 1}`
                   : `ช็อต ${i + 1} | ${fmt(p.from)}-${fmt(p.to)} | ยาว ${(p.units / 2).toFixed(1)} วินาที | ภาพอ้างอิง ${i + 1}`);
-      out.push(en ? `Shot and camera: ${camera}${focusName ? ", focus on " + focusName : ""}.` : `มุมกล้อง: ${camera}${focusName ? " โฟกัสที่" + focusName : ""}`);
+      out.push(en ? `Shot and camera: ${camera}${focusName ? ", focus on " + focusName : ""}. Lighting: ${lightOf(s, lang, ctx)}.` : `มุมกล้อง: ${camera}${focusName ? " โฟกัสที่" + focusName : ""} แสง: ${lightOf(s, lang, ctx)}`);
       const init = i === 0
         ? (en ? `${present.length ? present.map((id) => ctx.charById[id].name + " " + D.POSITIONS[posOf(ctx, id)][1]).join("; ") + "; " : ""}the shot's action has not started yet.`
               : `${present.length ? present.map((id) => ctx.charById[id].name + "อยู่" + D.POSITIONS[posOf(ctx, id)][0]).join(" ") + " " : ""}ยังไม่เริ่มแอ็กชันของช็อตนี้`)
         : (en ? `Exactly match shot ${i}'s locked end state: ${prevEnd}` : `ตรงกับสถานะล็อกท้ายช็อต ${i} พอดี: ${prevEnd}`);
       out.push(en ? `Initial state: ${init}` : `สถานะเริ่มต้น: ${init}`);
       out.push(en ? "In-shot micro-timeline:" : "ไมโครไทม์ไลน์ในช็อต:");
-      const act = actionOf(s, lang);
+      const act = actionOf(s, lang, ctx);
       p.micro.forEach((m) => {
         const txt = m.kind === "core" ? (en ? `Core action: ${act}` : `แอ็กชันหลัก: ${act}`)
           : (m.kind === "hold" && i === 0 ? (en ? "Establish the frame with the visible starting state and subtle environment motion" : "ตั้งเฟรม เห็นสถานะเริ่มต้นชัด บรรยากาศขยับเล็กน้อย")
@@ -273,7 +287,7 @@
     });
     // ACTION ORDER
     out.push(en ? "[STRICT ACTION ORDER]" : "[ลำดับแอ็กชันที่ห้ามสลับ]");
-    out.push(clipShots.map((s) => actionOf(s, lang)).join(" -> "));
+    out.push(clipShots.map((s) => actionOf(s, lang, ctx)).join(" -> "));
     out.push(en ? "Do not merge, reorder, or omit steps. Each shot completes one clear action." : "ห้ามรวม เรียงใหม่ หรือข้ามขั้นตอน แต่ละช็อตทำแอ็กชันหลักแค่หนึ่งอย่าง");
     out.push("");
     // NEGATIVE

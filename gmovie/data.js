@@ -135,20 +135,31 @@
       id: "love", name: "เลิฟซีน", roles: "AB",
       desc: "ฉากรักแบบหนังกระแสหลัก แสงอุ่นชัดตื้น ไม่โจ่งแจ้ง",
       options: [
-        { key: "heat", label: "โทน", def: "soft", choices: [
-          { v: "soft", label: "ละมุน" }, { v: "r", label: "เร่าร้อน (เรต R)" }
+        { key: "heat", label: "โทน", def: "soft", customKey: "heatCustom", customLabel: "โทนที่พิมพ์เอง", customPlaceholder: "เช่น เหงา แสงนีออนเย็น", choices: [
+          { v: "soft", label: "ละมุน" }, { v: "r", label: "เร่าร้อน (เรต R)" }, { v: "custom", label: "อื่น ๆ (พิมพ์เอง)" }
         ]},
-        { key: "place", label: "สถานที่", def: "bedroom", choices: [
-          { v: "bedroom", label: "ห้องนอน" }, { v: "hotel", label: "ห้องพักโรงแรม" }, { v: "rain", label: "ริมหน้าต่างฝนตก" }
+        { key: "place", label: "สถานที่", def: "bedroom", customKey: "placeCustom", customLabel: "สถานที่ที่พิมพ์เอง", customPlaceholder: "เช่น ดาดฟ้าคอนโด", choices: [
+          { v: "bedroom", label: "ห้องนอน" }, { v: "hotel", label: "ห้องพักโรงแรม" }, { v: "rain", label: "ริมหน้าต่างฝนตก" },
+          { v: "bath", label: "ห้องน้ำ/อ่างอาบน้ำ" }, { v: "sofa", label: "โซฟาห้องนั่งเล่น" }, { v: "car", label: "ในรถ" }, { v: "cabin", label: "กระท่อมริมทะเล" },
+          { v: "custom", label: "อื่น ๆ (พิมพ์เอง)" }
         ]},
         { key: "morning", label: "มีฉากเช้าวันรุ่งขึ้น", def: true }
       ],
       build(o) {
-        const pl = ({
+        const packs = {
           bedroom: { room:"ห้องนอนแสงอุ่นต่ำ", roomEn:"a bedroom in warm low light", cut:"ผ้าม่านพลิ้วตามลมเบาๆ", cutEn:"the curtain stirs in a soft breeze", sil:"หน้าต่างห้องนอน", silEn:"the bedroom window", morn:"แสงเช้าลอดม่านเข้ามาในห้องนอน", mornEn:"soft morning light filters through the bedroom curtains" },
           hotel: { room:"ห้องพักโรงแรมแสงโคมอุ่น", roomEn:"a hotel room lit by warm lamps", cut:"เปลวเทียนหรือโคมข้างเตียงสั่นเล็กน้อย", cutEn:"a bedside lamp or candle flame flickers gently", sil:"หน้าต่างห้องพักกับไฟเมืองด้านนอก", silEn:"the hotel window and the city lights beyond", morn:"แสงเช้าลอดม่านเข้ามาในห้องพักโรงแรม", mornEn:"soft morning light filters through the hotel curtains" },
-          rain: { room:"ห้องแสงอุ่น ริมหน้าต่างที่ฝนตกกระทบกระจก", roomEn:"a warmly lit room by a window with rain on the glass", cut:"ฝนเม็ดละเอียดไหลลงกระจกหน้าต่าง", cutEn:"fine rain streaks down the window glass", sil:"หน้าต่างที่มีฝนไหล", silEn:"a rain-streaked window", morn:"แสงเช้าหลังฝน หยดน้ำยังค้างบนกระจก", mornEn:"morning light after the rain, droplets still on the glass" }
-        })[o.place] || { room:"ห้องนอนแสงอุ่นต่ำ", roomEn:"a bedroom in warm low light", cut:"ผ้าม่านพลิ้วตามลมเบาๆ", cutEn:"the curtain stirs in a soft breeze", sil:"หน้าต่างห้องนอน", silEn:"the bedroom window", morn:"แสงเช้าลอดม่านเข้ามาในห้องนอน", mornEn:"soft morning light filters through the bedroom curtains" };
+          rain: { room:"ห้องแสงอุ่น ริมหน้าต่างที่ฝนตกกระทบกระจก", roomEn:"a warmly lit room by a window with rain on the glass", cut:"ฝนเม็ดละเอียดไหลลงกระจกหน้าต่าง", cutEn:"fine rain streaks down the window glass", sil:"หน้าต่างที่มีฝนไหล", silEn:"a rain-streaked window", morn:"แสงเช้าหลังฝน หยดน้ำยังค้างบนกระจก", mornEn:"morning light after the rain, droplets still on the glass" },
+          bath: { room:"ห้องน้ำแสงอุ่น มีอ่างอาบน้ำ", roomEn:"a warmly lit bathroom with a bathtub", cut:"ไอน้ำเกาะกระจก ผิวน้ำในอ่างสั่นเบาๆ", cutEn:"steam on the glass, the bathwater rippling softly", sil:"กระจกหรือหน้าต่างฝ้าห้องน้ำ", silEn:"the bathroom's frosted window or mirror", morn:"แสงเช้าส่องเข้ามาในห้องน้ำ ไอน้ำจางแล้ว", mornEn:"morning light in the bathroom after the steam has thinned" },
+          sofa: { room:"ห้องนั่งเล่นแสงโคมอุ่น มีโซฟา", roomEn:"a living room with a sofa, lit by warm lamps", cut:"ผ้าห่มบนโซฟาหรือแสงโคมตั้งพื้น", cutEn:"a throw on the sofa, or a floor lamp glowing", sil:"หน้าต่างห้องนั่งเล่น", silEn:"the living-room window", morn:"แสงเช้าลอดม่านเข้ามาในห้องนั่งเล่น", mornEn:"morning light filters through the curtains into the living room" },
+          car: { room:"ภายในรถ แสงโคมไฟถนนตัดเข้ามา", roomEn:"inside a car, streetlights cutting in", cut:"แสงไฟรถหรือฝนผ่านกระจกหน้า", cutEn:"passing lights or rain on the windshield", sil:"กระจกรถกับแสงข้างนอก", silEn:"the car windows against the lights outside", morn:"แสงเช้าลอดเข้ามาในรถ", mornEn:"morning light spilling into the car" },
+          cabin: { room:"กระท่อมไม้ริมทะเล แสงอุ่น", roomEn:"a wooden cabin by the sea, in warm light", cut:"ม่านโปร่งพลิ้วข้างหน้าต่างกระท่อม", cutEn:"a sheer curtain stirring at the cabin window", sil:"หน้าต่างกระท่อมกับทะเลด้านนอก", silEn:"the cabin window with the sea beyond", morn:"แสงเช้าทะเลลอดเข้ามาในกระท่อม", mornEn:"morning sea light filters into the cabin" }
+        };
+        let pl = packs[o.place] || packs.bedroom;
+        if (o.place === "custom") {
+          const t = String(o.placeCustom == null ? "" : o.placeCustom).trim() || "สถานที่ที่พิมพ์เอง";
+          pl = { room: t, roomEn: t, cut: t, cutEn: t, sil: t, silEn: t, morn: t, mornEn: t };
+        }
         const r = o.heat === "r";
         const out = r ? [
           S("est","eye","35","pushin",4,"AB",

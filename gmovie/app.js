@@ -268,6 +268,12 @@
       }
       return `<label class="check"><input type="checkbox" data-act-change="opt" data-v="${o.key}"${(opts[o.key] === undefined ? o.def : opts[o.key]) ? " checked" : ""}>${esc(o.label)}</label>`;
     }).join("");
+    const optCustomFields = (base.options || []).map((o) => {
+      if (!o.customKey) return "";
+      const cur = opts[o.key] === undefined ? o.def : opts[o.key];
+      if (cur !== "custom") return "";
+      return `<label class="fld">${esc(o.customLabel || o.label)}</label><input class="inp" data-k="opts" data-id="${s.id}" data-f="${esc(o.customKey)}" value="${esc((s.opts || {})[o.customKey] || "")}" placeholder="${esc(o.customPlaceholder || "")}">`;
+    }).join("");
     const showThird = base.id === "dialogue";
     const third = !!opts.third;
     const needC = third || (t.custom);
@@ -281,7 +287,7 @@
       <div class="toolbar"><h1>สร้างฉาก</h1>${sceneSelect()}<span class="note">${esc(s.happen)}</span></div>
       <div class="block"><h2>1. แม่แบบฉาก</h2><div class="chips">${builtins}${customs}<button class="chip${isCustomNew ? " on" : ""}" data-act="tpl" data-v="__custom">สร้างแม่แบบเอง<small>ทำช็อตเองแล้วบันทึกไว้ใช้ซ้ำ</small></button></div>
         ${isCustomNew ? `<p class="note" style="margin-top:8px">เริ่มสตอรี่บอร์ดเปล่า เพิ่ม/แก้ช็อตเอง แล้วกด “บันทึกเป็นแม่แบบ” ในแท็บสตอรี่บอร์ด แม่แบบจะขึ้นเป็น ★ ที่นี่</p><button class="btn dark" data-act="blankBoard" style="margin-top:6px">เริ่มสตอรี่บอร์ดเปล่า</button>` : ""}
-        ${optHTML || showThird ? `<div class="chips" style="margin-top:10px">${showThird ? `<label class="check"><input type="checkbox" data-act-change="opt" data-v="third"${third ? " checked" : ""}${t.forced ? " disabled" : ""}>คนที่สามเดินเข้ามา</label>` : ""}${optHTML}</div>` : ""}</div>
+        ${optHTML || showThird ? `<div class="chips" style="margin-top:10px">${showThird ? `<label class="check"><input type="checkbox" data-act-change="opt" data-v="third"${third ? " checked" : ""}${t.forced ? " disabled" : ""}>คนที่สามเดินเข้ามา</label>` : ""}${optHTML}</div>` : ""}${optCustomFields ? `<div style="margin-top:8px">${optCustomFields}</div>` : ""}</div>
       ${isCustomNew ? "" : `<div class="block"><h2>2. ตัวละครและตำแหน่ง (ล็อกเส้น 180 องศา)</h2><div class="grid g3">
         ${roles.includes("A") || true ? role("A", "ตัวละคร A") : ""}${roles.includes("B") || roles.length > 1 ? role("B", "ตัวละคร B") : ""}${needC || roles.includes("C") ? role("C", "ตัวละคร C (เข้ามาทีหลัง)") : ""}</div></div>
       <div class="grid g2">
@@ -574,6 +580,7 @@
   function target(kind, id) {
     const p = proj();
     if (kind === "proj") return p;
+    if (kind === "opts") { const sc = scene(); sc.opts = sc.opts || {}; return sc.opts; }
     if (kind === "scene") return p.scenes.find((x) => x.id === id);
     if (kind === "shot") { const s = scene(); return s && s.shots.find((x) => x.id === id); }
     return findItem(kind, id);
