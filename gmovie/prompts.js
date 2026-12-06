@@ -25,8 +25,88 @@
     if (pack) return en ? pack.en : pack.th;
     return "";
   }
+  function escRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  function tidy(s) {
+    return clean(String(s || "")
+      .replace(/\s+([,;])/g, "$1")
+      .replace(/([,;]){2,}/g, "$1")
+      .replace(/^[;,\s]+/, "")
+      .replace(/[;,\s]+$/, (m) => /[.;]$/.test(m) ? "." : ""));
+  }
+  /* A character may be mentioned as "the other face in frame" only if they are in this shot and their ref is attached. */
+  function hasAttachedRef(shot, ctx, id) {
+    if (!id || !ctx || !ctx.charById || !ctx.charById[id]) return false;
+    if (!(shot.chars || []).includes(id)) return false;
+    return !(shot.refOff || []).includes("c:" + id);
+  }
+  function sanitizeAction(text, shot, ctx, en) {
+    if (!text || !ctx || !ctx.charById) return text;
+    const all = Object.values(ctx.charById).filter((c) => c && c.name);
+    const present = all.filter((c) => hasAttachedRef(shot, ctx, c.id));
+    const absent = all.filter((c) => !hasAttachedRef(shot, ctx, c.id));
+    let a = text;
+    absent.sort((x, y) => y.name.length - x.name.length).forEach((c) => {
+      const n = escRe(c.name);
+      if (en) {
+        a = a.replace(new RegExp("(?:;|,)?\\s*" + n + "'s face is visible to camera at the edge of the frame", "gi"), "");
+        a = a.replace(new RegExp("(?:;|,)?\\s*" + n + "'s face(?: is| also)? visible(?: to camera)?(?: from the side)?", "gi"), "");
+        a = a.replace(new RegExp(",\\s*" + n + "'s face visible", "gi"), "");
+      } else {
+        a = a.replace(new RegExp("\\s*เห็นใบหน้า" + n + "(?:\\s+หันมาทางกล้องที่ขอบเฟรม)?", "g"), "");
+      }
+    });
+    if (present.length < 2) {
+      if (en) {
+        a = a.replace(/(?:, |\. |; )?both faces visible(?: to camera)?(?: from the side)?/gi, "");
+        a = a.replace(/(?:, |\. |; )?both profiles visible/gi, "");
+      } else {
+        a = a.replace(/\s*เห็นใบหน้าทั้งคู่(?:จากด้านข้าง)?/g, "");
+        a = a.replace(/\s*เห็นโปรไฟล์ใบหน้าทั้งคู่/g, "");
+      }
+    }
+    const one = present.length === 1 ? present[0] : null;
+    const back = one && (en
+      ? /faces away from camera|bare back|back (?:is |toward )camera|over .+['’]s shoulder/i.test(a)
+      : /หันหลังให้กล้อง|แผ่นหลังเปลือย|ข้ามไหล่/.test(a));
+    const hasProfile = one && (en
+      ? /partial profile over (?:the |her |his |their )?shoulder/i.test(a)
+      : /โปรไฟล์บางส่วนจากทับไหล่/.test(a));
+    if (back && !hasProfile) {
+      a = a.replace(/[.;\s]+$/, "");
+      a += en
+        ? `; ${one.name}'s face is seen in partial profile over the shoulder`
+        : ` เห็นใบหน้า${one.name} เป็นโปรไฟล์บางส่วนจากทับไหล่`;
+    }
+    return tidy(a);
+  }
+  function stripWardrobeEcho(text, shot, lang) {
+    if (!text) return text;
+    const en = lang === "en";
+    const state = wardOf(shot);
+    let a = text;
+    const pats = {
+      covered: en
+        ? [/(?:, |\. |; )?not wearing a shirt/gi, /(?:, |\. |; )?a white sheet covers the front to the waist or chest/gi]
+        : [/\s*ไม่สวมเสื้อ/g, /\s*มีผ้าปูขาวคลุมด้านหน้าถึงเอวหรืออก/g, /\s*มีผ้าปูขาวหรือผ้าห่มคลุมถึงเอวหรืออก/g],
+      slipping: en
+        ? [/(?:, |\. |; )?the shirt has slipped off the shoulders and hangs at the elbows/gi, /(?:, |\. |; )?shirts slipped off the shoulders hanging at the elbows/gi]
+        : [/\s*เสื้อเลื่อนหลุดจากไหล่(?:ทั้งสองข้าง)?ค้างที่ข้อศอก/g],
+      loosened: en
+        ? [/(?:, |\. |; )?shirts unbuttoned, collars or ties loosened/gi]
+        : [/\s*เสื้อปลดกระดุม(?: คอหรือเนคไทหลวม)?/g],
+      full: en
+        ? [/(?:, |\. |; )?still in full outfit/gi]
+        : [/\s*ชุดยังครบ/g]
+    };
+    (pats[state] || []).forEach((re) => { a = a.replace(re, ""); });
+    return tidy(a);
+  }
   function actionOf(shot, lang, ctx) {
     let a = clean(lang === "en" ? (shot.actionEn || shot.action) : (shot.action || shot.actionEn));
+    if (ctx) {
+      a = sanitizeAction(a, shot, ctx, lang === "en");
+      a = stripWardrobeEcho(a, shot, lang);
+    }
     const mood = customHeat(ctx);
     if (mood) a = a ? (a + (lang === "en" ? " Mood: " : " โทน: ") + mood) : mood;
     return a;
