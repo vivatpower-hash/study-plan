@@ -1,0 +1,18 @@
+{
+  "id": "/study-plan/gmovie/",
+  "name": "G-movie",
+  "short_name": "G-movie",
+  "description": "วางช็อตหนังสั้นและสร้างพรอมต์ Seedream / MiniMax H3 / Grok Imagine แบบออฟไลน์",
+  "lang": "th",
+  "start_url": "/study-plan/gmovie/",
+  "scope": "/study-plan/gmovie/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3eee4",
+  "theme_color": "#1a1610",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

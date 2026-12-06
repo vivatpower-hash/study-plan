@@ -1,0 +1,263 @@
+/* G-movie — built-in knowledge: vocab, scene coverage templates, story structures, demo project. */
+(function () {
+  "use strict";
+
+  const SIZES = {
+    est:   ["ไวด์เปิดฉาก", "wide establishing shot"],
+    wide:  ["ไวด์", "wide shot"],
+    full:  ["ฟูลช็อต", "full shot"],
+    ms:    ["มีเดียม", "medium shot"],
+    mcu:   ["มีเดียมโคลสอัพ", "medium close-up"],
+    cu:    ["โคลสอัพ", "close-up"],
+    ecu:   ["เอ็กซ์ตรีมโคลสอัพ", "extreme close-up"],
+    two:   ["ทูช็อต", "two-shot"],
+    three: ["ทรีช็อต", "three-shot"],
+    ots:   ["โอทีเอส ข้ามไหล่", "over-the-shoulder shot"],
+    ins:   ["อินเสิร์ต", "insert shot"],
+    pov:   ["มุมมองตัวละคร POV", "POV shot"]
+  };
+  const ANGLES = {
+    eye:   ["ระดับสายตา", "eye level"],
+    low:   ["มุมต่ำ", "low angle"],
+    high:  ["มุมสูง", "high angle"],
+    over:  ["มุมสูงเล็กน้อย", "slightly high angle"],
+    top:   ["มุมกดจากด้านบน", "top-down angle"],
+    dutch: ["มุมเอียง", "dutch angle"]
+  };
+  const LENSES = {
+    "24":  ["เลนส์ 24 มม. มุมกว้าง", "24mm wide lens look"],
+    "35":  ["เลนส์ 35 มม.", "35mm lens look"],
+    "50":  ["เลนส์ 50 มม.", "50mm lens look"],
+    "85":  ["เลนส์ 85 มม. ชัดตื้น", "85mm lens look, shallow depth of field"],
+    "100": ["เลนส์มาโคร 100 มม.", "100mm macro lens look"]
+  };
+  const MOVES = {
+    static:  ["กล้องนิ่ง", "static locked-off camera"],
+    pushin:  ["ดันกล้องเข้าช้า", "slow push-in"],
+    pullout: ["ถอยกล้องออกช้า", "slow pull-out"],
+    pan:     ["แพนตาม", "pan following the subject"],
+    tilt:    ["ทิลต์ช้า", "slow tilt"],
+    track:   ["แทร็กด้านข้าง", "lateral tracking shot"],
+    follow:  ["ตามหลัง", "follow shot from behind"],
+    lead:    ["ถอยนำหน้า", "leading dolly moving backward ahead of the subjects"],
+    hand:    ["ถือกล้องสั่นเล็กน้อย", "handheld with slight shake"],
+    orbit:   ["ออร์บิตช้า", "slow orbit"],
+    crane:   ["เครนขึ้นช้า", "slow crane up"],
+    rack:    ["ดึงโฟกัส", "rack focus"]
+  };
+  const LIGHTS = {
+    key:     ["แสงหลักตามสไตล์ไบเบิล", "main light as in the style bible"],
+    window:  ["แสงหน้าต่างนุ่มด้านข้าง", "soft window light from the side"],
+    soft:    ["แสงนุ่มกระจายทั่ว", "soft even light"],
+    golden:  ["แสงเย็นสีทอง", "warm golden hour light"],
+    night:   ["กลางคืน ไฟถนนสีอุ่น", "night, warm practical street lights"],
+    low:     ["แสงน้อย คอนทราสต์สูง เงาเข้ม", "low-key light, high contrast, deep shadows"],
+    back:    ["แสงย้อนเป็นขอบ", "backlight with a soft rim"],
+    morning: ["แสงเช้าเย็นสบาย", "cool soft morning light"]
+  };
+  const POSITIONS = {
+    left:   ["ฝั่งซ้ายของเฟรม (มุมกล้องหลัก)", "on the left of frame (master angle)"],
+    right:  ["ฝั่งขวาของเฟรม", "on the right of frame"],
+    center: ["กลางเฟรม ด้านหลัง", "center of frame, in the background"]
+  };
+
+  // S(size, angle, lens, move, dur, roles, th, en, purpose, extra)
+  function S(s, a, l, m, d, c, th, en, p, x) {
+    return Object.assign({ s, a, l, m, d, c, th, en, p }, x || {});
+  }
+
+  const SCENE_TEMPLATES = [
+    {
+      id: "dialogue", name: "คุยกัน 2 คน", roles: "AB",
+      desc: "เปิดไวด์ ทูช็อต โอทีเอสสลับคู่ อินเสิร์ต ปฏิกิริยา",
+      options: [{ key: "insert", label: "เพิ่มอินเสิร์ตมือ/พร็อพ", def: true }],
+      build(o) {
+        const out = [
+          S("est","eye","35","static",4,"AB","{A}กับ{B}อยู่ใน{L} {A}ซ้าย {B}ขวา","{A} and {B} in {L}, {A} on the left, {B} on the right","เปิดโลกและบอกตำแหน่ง"),
+          S("two","eye","50","static",3,"AB","ทั้งคู่เริ่มคุยกัน","the two begin talking","ติดตัวละคร เริ่มบทสนทนา"),
+          S("ots","eye","50","static",3,"BA","ข้ามไหล่{A} เห็น{B}พูด","over {A}'s shoulder, {B} speaks","ฟังฝั่ง{B}"),
+          S("ots","eye","50","static",3,"AB","ข้ามไหล่{B} เห็น{A}ฟังแล้วตอบ","over {B}'s shoulder, {A} listens and answers","{A}ตอบ")
+        ];
+        if (o.insert) out.push(S("ins","over","85","static",2,"A","มือ{A}ขยับบนโต๊ะช้าๆ","{A}'s hand moves slowly on the table","รายละเอียดอารมณ์"));
+        if (o.third) {
+          out.push(
+            S("wide","eye","35","pan",4,"C","ประตูเปิด {C}เดินเข้ามา","the door opens and {C} walks in","คนที่สามเข้า เรื่องขยับ",{beat:"คนที่สามเข้ามา"}),
+            S("cu","eye","85","static",3,"A","{A}เงยหน้ามองไปทางประตู","{A} looks up toward the door","ปฏิกิริยา{A}"),
+            S("three","eye","35","static",4,"ABC","{C}หยุดยืนใกล้โต๊ะ ทั้งสามมองกัน","{C} stops near the table; the three look at each other","จัดตำแหน่งใหม่ทั้งสามคน"),
+            S("cu","eye","85","static",3,"B","{B}หันไปทาง{C} สีหน้าเปลี่ยน","{B} turns toward {C}, expression shifting","จบจังหวะด้วยปฏิกิริยา{B}")
+          );
+        } else {
+          out.push(
+            S("cu","eye","85","pushin",3,"B","{B}นิ่งไปครู่หนึ่ง สายตาเปลี่ยน","{B} goes still for a moment, eyes changing","จุดเปลี่ยนอารมณ์"),
+            S("cu","eye","85","static",2.5,"A","{A}เห็นแล้วยิ้มบาง","{A} notices and smiles faintly","ปฏิกิริยา"),
+            S("two","eye","50","pullout",4,"AB","ทั้งคู่เงียบไปด้วยกัน","the two fall quiet together","ปิดจังหวะ")
+          );
+        }
+        return out;
+      }
+    },
+    { id: "dialogue3", alias: "dialogue", name: "คุยกัน + คนที่สามเดินเข้ามา", roles: "ABC", forced: { third: true },
+      desc: "คุยกัน 2 คน แล้วคนที่สามเข้ามา แยกคลิป H3 ตอนคนที่สามเข้า" },
+    {
+      id: "romance", name: "จังหวะโรแมนติก", roles: "AB",
+      desc: "เจอกัน สบตา ขยับเข้าใกล้ เกือบจูบโดนขัด จูบ (ไม่โจ่งแจ้ง) เช้าวันต่อมา",
+      options: [
+        { key: "meet", label: "เจอกัน", def: true }, { key: "eyes", label: "สบตา", def: true },
+        { key: "close", label: "ขยับเข้าใกล้", def: true }, { key: "near", label: "เกือบจูบโดนขัด", def: true },
+        { key: "kiss", label: "จูบ (ตัดหลบ)", def: true }, { key: "morning", label: "เช้าวันต่อมา", def: true }
+      ],
+      build(o) {
+        const out = [];
+        if (o.meet) out.push(
+          S("est","eye","35","static",4,"AB","{A}กับ{B}อยู่คนละมุมของ{L}","{A} and {B} at opposite sides of {L}","เปิดโลก",{beat:"เจอกัน"}),
+          S("ms","eye","50","track",3,"A","{A}เดินเข้ามาแล้วเห็น{B}","{A} walks in and notices {B}","พบกัน"));
+        if (o.eyes) out.push(
+          S("cu","eye","85","static",2.5,"B","{B}เงยหน้าสบตา{A}","{B} looks up and meets {A}'s eyes","สบตา",{beat:"สบตา"}),
+          S("cu","eye","85","static",2.5,"A","{A}สบตากลับ ยิ้มเล็กน้อย","{A} holds the gaze and smiles slightly","ตอบรับ"));
+        if (o.close) out.push(
+          S("two","eye","50","pushin",4,"AB","{A}ขยับเข้าใกล้{B}ทีละนิด","{A} edges closer to {B}","ระยะห่างลดลง",{beat:"ขยับเข้าใกล้"}),
+          S("ins","over","85","static",2,"AB","มือทั้งคู่วางใกล้กันบนโต๊ะ","their hands rest close together on the table","รายละเอียดความใกล้ชิด"));
+        if (o.near) out.push(
+          S("mcu","eye","85","static",3,"AB","{A}กับ{B}โน้มเข้าหากันช้าๆ","{A} and {B} slowly lean toward each other","ลุ้น",{beat:"เกือบจูบโดนขัด"}),
+          S("ins","eye","50","static",2,"","โทรศัพท์บนโต๊ะสว่างขึ้นและสั่น","a phone on the table lights up and buzzes","ตัวขัดจังหวะ"),
+          S("two","eye","50","static",3,"AB","ทั้งคู่ถอยออก หัวเราะเขิน","they pull back and laugh shyly","คลายความตึง"));
+        if (o.kiss) out.push(
+          S("ms","eye","85","orbit",4,"AB","ทั้งคู่โน้มเข้าหากัน กล้องค่อยๆ หลบไปที่เงาบนผนัง","they lean in; the camera drifts away to their shadows on the wall","จูบแบบตัดหลบ",{beat:"จูบ",light:"back"}),
+          S("wide","eye","35","pullout",4,"AB","ภาพไกล เห็นแค่เงาสองคนชิดกันข้างหน้าต่าง","wide view, only two silhouettes close together by the window","ปิดจังหวะแบบนัย",{light:"back"}));
+        if (o.morning) out.push(
+          S("est","eye","35","static",3,"","แสงเช้าส่องเข้ามา ถ้วยกาแฟสองใบบนโต๊ะ","morning light falls in; two coffee cups on the table","เวลาผ่านไป",{beat:"เช้าวันต่อมา",light:"morning"}),
+          S("ms","eye","50","static",3,"B","{B}ยืนข้างหน้าต่าง ยิ้มกับตัวเอง","{B} stands by the window, smiling to herself","ผลของคืนนั้น",{light:"morning"}),
+          S("cu","eye","85","static",2.5,"A","{A}มองเธอจากประตู","{A} watches her from the doorway","ปิดเรื่องด้วยสายตา",{light:"morning"}));
+        return out;
+      }
+    },
+    {
+      id: "fight", name: "ต่อสู้", roles: "AB",
+      desc: "เผชิญหน้า ตั้งท่า ปะทะ อินเสิร์ต ผลลัพธ์ ไม่มีเลือดโหด",
+      build() { return [
+        S("est","eye","24","static",4,"AB","{A}กับ{B}ยืนเผชิญหน้ากันใน{L} {A}ซ้าย {B}ขวา","{A} and {B} face off in {L}, {A} on the left, {B} on the right","เปิดพื้นที่และฝั่ง"),
+        S("mcu","low","50","pushin",2.5,"A","{A}กำหมัด ตั้งท่า","{A} clenches a fist and takes a stance","ความพร้อมฝั่ง{A}"),
+        S("mcu","low","50","pushin",2.5,"B","{B}ขยับเท้า ตั้งท่า","{B} shifts footing and takes a stance","ความพร้อมฝั่ง{B}"),
+        S("ots","eye","35","hand",3,"AB","ข้ามไหล่{B} {A}พุ่งเข้ามาเหวี่ยงหมัด","over {B}'s shoulder, {A} rushes in and swings","ปะทะครั้งแรก",{beat:"ปะทะ"}),
+        S("ins","eye","50","static",2,"B","แขน{B}ยกกันหมัดได้ทัน","{B}'s forearm blocks the punch just in time","จังหวะตัดบนแอ็กชัน"),
+        S("wide","eye","24","hand",4,"AB","ทั้งสองแลกหมัดกันต่อเนื่อง","the two trade blows","ความดุเดือด"),
+        S("cu","eye","85","static",2,"A","{A}เสียหลัก ถอยไปชนโต๊ะ","{A} loses balance and stumbles back into a table","พลิกเกม"),
+        S("ms","low","35","static",3,"B","{B}ยืนหอบ มองลงมา","{B} stands breathing hard, looking down","ผู้ได้เปรียบ",{beat:"ผลลัพธ์"}),
+        S("wide","high","35","crane",4,"AB","ภาพมุมสูง ทั้งคู่แยกออกจากกัน หยุดหอบ","high wide view, they separate and catch their breath","ปิดฉากต่อสู้")
+      ]; }
+    },
+    {
+      id: "chase", name: "ไล่ล่า", roles: "AB",
+      desc: "รักษาทิศทางหน้าจอ ซ้ายไปขวา ตลอดฉาก",
+      build() { return [
+        S("est","eye","24","static",3,"A","{A}วิ่งเข้าเฟรมจากซ้ายไปขวาใน{L}","{A} runs into frame from left to right in {L}","เปิดการหนีและทิศทาง"),
+        S("ms","eye","35","track",3,"A","{A}วิ่งต่อ ซ้ายไปขวา หันมองข้างหลัง","{A} keeps running left to right, glancing back","ความกลัว"),
+        S("wide","eye","35","static",3,"B","{B}วิ่งตามมาจากซ้ายไปขวา ทิศเดียวกัน","{B} chases from left to right, same direction","ผู้ไล่ตาม"),
+        S("ins","low","35","static",2,"A","เท้า{A}กระโดดข้ามแอ่งน้ำ","{A}'s feet leap over a puddle","ตัดบนแอ็กชัน"),
+        S("mcu","eye","50","hand",2.5,"A","{A}หอบ มองหาทางหนี","{A} pants, searching for a way out","ความกดดัน",{beat:"จนมุม"}),
+        S("pov","eye","24","hand",2.5,"A","มุมมอง{A} เห็นทางแยกข้างหน้า","{A}'s point of view: a fork ahead","ทางเลือก"),
+        S("ms","eye","35","follow",3,"B","{B}ไล่ตามใกล้เข้ามา","{B} closes the gap","ความตึงขึ้น"),
+        S("wide","high","24","static",4,"AB","ภาพมุมสูง {A}เลี้ยวเข้าซอย {B}หยุดหาไม่เจอ","high wide view: {A} turns into an alley, {B} stops and loses track","ผลการไล่ล่า")
+      ]; }
+    },
+    {
+      id: "suspense", name: "ลุ้นระทึก/สยองเผย", roles: "A",
+      desc: "เงียบ ได้ยินเสียง POV ดันเข้า หลอกให้โล่ง แล้วเผย",
+      build() { return [
+        S("est","eye","24","static",4,"A","{A}อยู่คนเดียวใน{L} เงียบสงัด","{A} alone in {L}, dead quiet","สร้างความเงียบ",{light:"low"}),
+        S("ms","eye","50","static",3,"A","{A}ได้ยินเสียง หยุดนิ่ง แล้วหันไป","{A} hears a sound, freezes, then turns","ชนวน",{light:"low"}),
+        S("pov","eye","24","pushin",4,"A","มุมมอง{A} ทางเดินมืด","{A}'s point of view: a dark corridor","ดึงคนดูเข้าไป",{light:"low"}),
+        S("ecu","eye","100","static",2,"A","ดวงตา{A}กลอกไปมา","{A}'s eyes dart around","ความกลัว",{light:"low"}),
+        S("ins","eye","50","static",2.5,"","ลูกบิดประตูหมุนเองช้าๆ","a door handle slowly turns by itself","สิ่งผิดปกติ",{light:"low",beat:"สัญญาณ"}),
+        S("wide","eye","35","static",3,"A","{A}เปิดประตู ข้างในว่างเปล่า","{A} opens the door; the room is empty","หลอกให้โล่ง",{light:"low"}),
+        S("cu","eye","85","static",2.5,"A","{A}ถอนหายใจโล่งอก","{A} exhales in relief","พักลมหายใจ",{light:"low"}),
+        S("ots","eye","35","rack",3,"A","ข้ามไหล่{A} มีเงาร่างหนึ่งยืนนิ่งอยู่ไกลด้านหลัง","over {A}'s shoulder, a still figure stands far behind","เผย",{light:"low",beat:"เผย"})
+      ]; }
+    },
+    {
+      id: "walk", name: "เดินคุยกัน", roles: "AB",
+      desc: "แทร็กตาม ถอยนำหน้า โปรไฟล์สลับ หยุดเดินที่ประโยคสำคัญ",
+      build() { return [
+        S("est","eye","24","track",4,"AB","{A}กับ{B}เดินคู่กันมาตาม{L} {A}ซ้าย {B}ขวา","{A} and {B} walk side by side through {L}, {A} on the left, {B} on the right","เปิดเส้นทาง"),
+        S("two","eye","35","lead",4,"AB","ทั้งคู่เดินคุยกัน","the two walk and talk","บทสนทนาเดินหน้า"),
+        S("ms","eye","50","track",3,"A","{A}พูด สายตามองทาง","{A} talks, eyes on the path","ฝั่ง{A}"),
+        S("ms","eye","50","track",3,"B","{B}ฟังแล้วหันมาตอบ","{B} listens, then turns to answer","ฝั่ง{B}"),
+        S("ins","low","35","track",2,"AB","เท้าทั้งคู่ก้าวพร้อมกัน แล้ว{B}ชะลอ","their feet step in sync, then {B} slows","ตัดบนแอ็กชัน",{beat:"หยุดเดิน"}),
+        S("two","eye","35","static",3,"AB","ทั้งคู่หยุดเดิน หันหน้าเข้าหากัน","they stop and turn to face each other","เปลี่ยนจังหวะ"),
+        S("cu","eye","85","pushin",3,"A","{A}พูดประโยคสำคัญ","{A} says the key line","จุดสำคัญ")
+      ]; }
+    },
+    {
+      id: "montage", name: "มอนทาจ", roles: "A",
+      desc: "ช็อตสั้นหลายที่ ขนาดภาพสลับ เวลาผ่านไป",
+      build() { return [
+        S("ins","top","50","static",2,"A","มือ{A}เปิดสมุด","{A}'s hands open a notebook","เริ่มกิจวัตร"),
+        S("ms","eye","35","track",3,"A","{A}เดินผ่านตลาดยามเช้า","{A} walks through a morning market","เวลาเดิน"),
+        S("cu","eye","85","static",2,"A","{A}ยิ้มกับตัวเอง","{A} smiles to themself","อารมณ์"),
+        S("wide","high","24","static",3,"A","{A}นั่งริมแม่น้ำตอนเย็น","{A} sits by a river in the evening","เปลี่ยนเวลา",{light:"golden"}),
+        S("ins","eye","50","static",2,"","แก้วกาแฟถูกวางลงบนโต๊ะ","a coffee cup is set down on a table","ตัดบนแอ็กชัน"),
+        S("ms","low","35","pushin",3,"A","{A}ยืนบนดาดฟ้า มองเมือง","{A} stands on a rooftop, looking over the city","ความหวัง",{light:"golden"}),
+        S("wide","eye","24","pullout",3,"A","{A}เดินจากไปในแสงเย็น","{A} walks away into the evening light","ปิดมอนทาจ",{light:"golden"})
+      ]; }
+    }
+  ];
+
+  const STRUCTURES = [
+    { id: "romance6", name: "โรแมนติก 6 จังหวะ", beats: [
+      ["เจอกัน", "ตัวเอกสองคนพบกันครั้งแรก", "จากคนแปลกหน้า เริ่มสนใจกัน", 25, "romance"],
+      ["เริ่มสนิท", "ทั้งคู่ได้คุยและใช้เวลาด้วยกัน", "ระยะห่างลดลง", 20, "dialogue"],
+      ["คนที่สามเข้ามา", "มีคนหรือเหตุการณ์เข้ามาขวาง", "ความสัมพันธ์ถูกท้าทาย", 30, "dialogue3"],
+      ["ถูกขัด", "จังหวะสำคัญถูกตัดบท", "ต่างคนต่างเก็บความรู้สึก", 25, "dialogue"],
+      ["เปิดใจ", "หนึ่งในสองคนกล้าพูดความจริง", "ความรู้สึกถูกเปิดเผย", 20, "romance"],
+      ["เช้าวันต่อมา", "ผลลัพธ์ของการเลือก", "ทั้งคู่เลือกกันและกัน", 25, "romance"]
+    ]},
+    { id: "action5", name: "แอ็กชัน 5 จังหวะ", beats: [
+      ["ชีวิตปกติ", "แนะนำตัวเอกในโลกของเขา", "เห็นสิ่งที่ตัวเอกจะเสีย", 20, "walk"],
+      ["เหตุจุดชนวน", "เกิดเหตุที่บังคับให้ต้องลงมือ", "ตัวเอกต้องเลือกลงมือ", 20, "suspense"],
+      ["ไล่ล่า", "ตัวเอกถูกไล่หรือออกไล่", "แรงกดดันเพิ่มขึ้น", 30, "chase"],
+      ["พ่ายแพ้", "ตัวเอกแพ้ครั้งใหญ่", "ตัวเอกเสียบางอย่าง", 25, "fight"],
+      ["ปะทะสุดท้าย", "ตัวเอกกลับมาสู้ครั้งสุดท้าย", "ตัวเอกชนะหรือเปลี่ยนไป", 30, "fight"]
+    ]},
+    { id: "threeact", name: "สามองก์", beats: [
+      ["องก์ 1 ปูเรื่อง", "แนะนำตัวละครและโลก", "รู้ว่าตัวเอกต้องการอะไร", 20, "walk"],
+      ["จุดเปลี่ยนที่ 1", "เหตุการณ์ผลักเข้าเรื่อง", "ไม่มีทางกลับ", 20, "dialogue"],
+      ["องก์ 2 เผชิญหน้า", "ตัวเอกพยายามและเจออุปสรรค", "อุปสรรคหนักขึ้น", 25, "dialogue"],
+      ["จุดกึ่งกลาง", "ความจริงบางอย่างถูกเปิด", "เป้าหมายเปลี่ยน", 20, "suspense"],
+      ["จุดต่ำสุด", "ตัวเอกเสียเกือบทุกอย่าง", "ตัวเอกต้องเลือกใหม่", 20, "dialogue"],
+      ["องก์ 3 ไคลแมกซ์", "ตัวเอกเผชิญปัญหาใหญ่ที่สุด", "ผลแพ้ชนะชัดเจน", 25, "fight"],
+      ["คลี่คลาย", "ชีวิตหลังเหตุการณ์", "ตัวเอกไม่เหมือนเดิม", 15, "montage"]
+    ]},
+    { id: "horror", name: "สยองขวัญ", beats: [
+      ["ปกติสุข", "ทุกอย่างดูปกติ", "เห็นสิ่งที่จะเสีย", 20, "walk"],
+      ["สัญญาณแปลก", "เริ่มมีสิ่งผิดปกติ", "ความไม่สบายใจเริ่ม", 20, "suspense"],
+      ["สืบหา", "ตัวเอกตามหาที่มา", "รู้ว่ามีบางอย่างจริง", 25, "suspense"],
+      ["เผชิญ", "สิ่งนั้นเผยตัว", "ตัวเอกตกอยู่ในอันตราย", 25, "suspense"],
+      ["หนี", "ตัวเอกพยายามหนี", "ทางรอดแคบลง", 25, "chase"],
+      ["หักมุม", "จบด้วยความจริงที่น่ากลัวกว่า", "คนดูเห็นภาพใหม่", 15, "suspense"]
+    ]},
+    { id: "custom", name: "สร้างเอง", beats: [] }
+  ];
+
+  const DEMO = {
+    name: "ฝนที่ร้านกาแฟ (ตัวอย่าง)",
+    synopsis: "วันฝนตก ภูมิแวะเข้าร้านกาแฟแล้วเจอมินที่โต๊ะริมหน้าต่าง ทั้งคู่เพิ่งเริ่มคุยกันได้ไม่นาน เจนคนรู้จักของมินก็เดินเข้ามาจากสายฝน เหลือเวลาแค่หนึ่งแก้วที่จะรู้ว่าใครจะอยู่ต่อ",
+    style: "ภาพคนแสดงจริง โทนฟิล์มอุ่น แสงหน้าต่างด้านซ้ายตลอดเรื่อง สีเขียวเทาผสมแสงส้มอ่อน เกรน 35 มม. ชัดตื้น ไม่มีเลนส์แฟลร์",
+    characters: [
+      ["ภูมิ", "ชายไทยอายุราว 28 ปี ผมสั้นสีดำ ใบหน้าคม ผิวสองสี", "แจ็กเก็ตสีเขียวขี้ม้า เสื้อยืดสีขาว"],
+      ["มิน", "หญิงไทยอายุราว 25 ปี ผมยาวสีดำรวบต่ำ ใบหน้ากลม ตาโต", "เสื้อไหมพรมสีครีม กางเกงยีนส์"],
+      ["เจน", "หญิงไทยอายุราว 27 ปี ผมบ็อบสั้นสีน้ำตาลเข้ม", "เสื้อโค้ตสีสนิม ผ้าพันคอสีเทา"]
+    ],
+    locations: [["ร้านกาแฟ", "ร้านกาแฟชั้นหนึ่งยามเย็น หน้าต่างกระจกบานใหญ่ ม้านั่งไม้ โคมไฟสีอุ่น โต๊ะริมกระจก"]],
+    props: [["ถ้วยกาแฟสองใบ", "ถ้วยเซรามิกสีขาวสองใบบนโต๊ะริมหน้าต่าง ใบซ้ายของภูมิ ใบขวาของมิน"]],
+    scenes: [
+      ["เจอกัน", "ภูมิเข้ามาวันฝนตก แล้วเจอมินที่โต๊ะริมหน้าต่าง", "ทั้งคู่พบกันครั้งแรก", 25, "romance"],
+      ["เริ่มสนิท", "ทั้งคู่นั่งคุยกัน ภูมิยื่นทิชชู่ให้มินที่ยังเปียกฝน", "จากคนแปลกหน้าเริ่มคุยกัน", 20, "dialogue"],
+      ["คนที่สามเข้ามา", "เจนเดินเข้ามาจากสายฝน แล้วบทสนทนาชะงัก", "มีคนที่สามเข้ามา ระยะของทั้งคู่เปลี่ยน", 30, "dialogue3"],
+      ["ถูกขัด", "เจนมานั่งด้วย ภูมิกับมินมองกันแล้วพูดต่อไม่สุด", "ความใกล้ชิดถูกตัดบท", 25, "dialogue"],
+      ["เปิดใจ", "ทั้งสามคนยังนั่งคุยกันในร้านเหมือนเดิม", "", 20, "dialogue"],
+      ["เช้าวันต่อมา", "วันต่อมาฝนหยุด ภูมิกลับมา เจอมินยิ้มที่เดิม", "ทั้งคู่เลือกที่จะพบกันอีกครั้ง โดยไม่มีเจน", 25, "romance"]
+    ]
+  };
+
+  window.GMData = { SIZES, ANGLES, LENSES, MOVES, LIGHTS, POSITIONS, SCENE_TEMPLATES, STRUCTURES, DEMO };
+})();
