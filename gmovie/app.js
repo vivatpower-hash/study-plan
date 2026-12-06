@@ -261,7 +261,13 @@
     const builtins = D.SCENE_TEMPLATES.map((x) => `<button class="chip${s.template === x.id ? " on" : ""}" data-act="tpl" data-v="${x.id}">${esc(x.name)}<small>${esc(x.desc)}</small></button>`).join("");
     const customs = state.customTemplates.map((x) => `<span class="row" style="gap:4px"><button class="chip${s.template === x.id ? " on" : ""}" data-act="tpl" data-v="${x.id}">★ ${esc(x.name)}<small>${x.shots.length} ช็อต</small></button><button class="btn small danger" data-act="delTpl" data-id="${x.id}" aria-label="ลบแม่แบบ">✕</button></span>`).join("");
     const opts = Object.assign({}, s.opts, t.forced || {});
-    const optHTML = (base.options || []).map((o) => `<label class="check"><input type="checkbox" data-act-change="opt" data-v="${o.key}"${(opts[o.key] === undefined ? o.def : opts[o.key]) ? " checked" : ""}>${esc(o.label)}</label>`).join("");
+    const optHTML = (base.options || []).map((o) => {
+      if (o.choices) {
+        const cur = opts[o.key] === undefined ? o.def : opts[o.key];
+        return `<span class="note" style="align-self:center">${esc(o.label)}</span>` + o.choices.map((c) => `<button type="button" class="chip${cur === c.v ? " on" : ""}" data-act="optSet" data-k="${esc(o.key)}" data-v="${esc(c.v)}">${esc(c.label)}</button>`).join("");
+      }
+      return `<label class="check"><input type="checkbox" data-act-change="opt" data-v="${o.key}"${(opts[o.key] === undefined ? o.def : opts[o.key]) ? " checked" : ""}>${esc(o.label)}</label>`;
+    }).join("");
     const showThird = base.id === "dialogue";
     const third = !!opts.third;
     const needC = third || (t.custom);
@@ -518,6 +524,7 @@
     photo(_, id, el) { ui.pendingPhoto = { kind: el.dataset.k, id }; $("#fileInput").click(); },
     rmPhoto(_, id, el) { const it = findItem(el.dataset.k, id); if (it && it.photoKey) { idb.del(it.photoKey).catch(() => {}); it.photoKey = ""; save(); render(true); } },
     tpl(v) { const s = scene(); s.template = v; s.opts = {}; save(); render(true); },
+    optSet(v, _, el) { const s = scene(); s.opts = Object.assign({}, s.opts, { [el.dataset.k]: v }); save(); render(true); },
     async delTpl(_, id) { if (!(await confirmBox("ลบแม่แบบ?", "แม่แบบนี้จะหายจากทุกโปรเจกต์", "ลบ"))) return; state.customTemplates = state.customTemplates.filter((t) => t.id !== id); const s = scene(); if (s && s.template === id) s.template = "dialogue"; save(); render(true); },
     aspect(v) { proj().aspect = v; save(); render(true); },
     async breakShots() {
