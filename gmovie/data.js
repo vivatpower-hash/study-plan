@@ -72,6 +72,97 @@
     return Object.assign({ s, a, l, m, d, c, th, en, p }, x || {});
   }
 
+
+  function selectedLoveInserts(opts) {
+    const o = opts || {};
+    if (Array.isArray(o.inserts)) return LOVE_INSERTS.filter((x) => o.inserts.includes(x.id));
+    return LOVE_INSERTS.filter((x) => (o.heat === "r" ? x.defR : x.defSoft));
+  }
+  function loveInsertShot(ins) {
+    return S(ins.s, ins.a, ins.l, ins.m, ins.d, ins.c, ins.th, ins.en, ins.p, { light: ins.light, ward: ins.ward || "full", insert: true });
+  }
+  function interleaveLoveInserts(body, opts) {
+    const picks = selectedLoveInserts(opts);
+    const slots = {};
+    picks.forEach((ins) => { (slots[ins.after] || (slots[ins.after] = [])).push(ins); });
+    const out = [];
+    body.forEach((shot, i) => {
+      out.push(shot);
+      (slots[i] || []).forEach((ins) => out.push(loveInsertShot(ins)));
+    });
+    Object.keys(slots).map(Number).filter((i) => i >= body.length).sort((a, b) => a - b)
+      .forEach((i) => { (slots[i] || []).forEach((ins) => out.push(loveInsertShot(ins))); });
+    return out;
+  }
+  /* Quick-cut inserts for the love template. after = 0-based index in the main (pre-morning) body. */
+  const LOVE_INSERTS = [
+    { id: "almost", label: "ริมฝีปากเฉียดกันแต่ยังไม่แตะ", defR: true, defSoft: false, after: 1,
+      s: "cu", a: "eye", l: "85", m: "static", d: 1.5, c: "AB", light: "golden", ward: "loosened",
+      th: "ภาพใกล้ชัดตื้น ริมฝีปาก{A}กับ{B}เฉียดกันแต่ยังไม่แตะ เห็นใบหน้าทั้งคู่ ตัดเร็ว",
+      en: "close-up, shallow focus: {A} and {B}'s lips almost touch but do not meet; both faces visible; a quick cut",
+      p: "แทรกตัดเร็ว · ริมฝีปากเฉียดกัน" },
+    { id: "ankle", label: "จูบจากข้อเท้าถึงเข่า", defR: true, defSoft: false, after: 2,
+      s: "cu", a: "low", l: "100", m: "tilt", d: 2, c: "AB", light: "golden", ward: "slipping",
+      th: "ภาพใกล้ {B}จูบไล่จากข้อเท้าขึ้นถึงเข่าของ{A} เห็นขา{A}และใบหน้า{B} กล้องไม่สูงกว่าเข่า ตัดเร็ว",
+      en: "close-up: {B} kisses along {A}'s leg from the ankle up to the knee; {A}'s leg and {B}'s face in frame; the camera stays at or below the knee; a quick cut",
+      p: "แทรกตัดเร็ว · จูบจากข้อเท้าถึงเข่า" },
+    { id: "shoulder", label: "จูบไหล่จากด้านหลัง", defR: false, defSoft: false, after: 2,
+      s: "mcu", a: "over", l: "85", m: "static", d: 1.5, c: "AB", light: "back", ward: "slipping",
+      th: "ภาพใกล้ {B}จูบไหล่{A}จากด้านหลัง เห็นไหล่กับข้างแก้ม{A} และใบหน้า{B}ด้านข้าง ตัดเร็ว",
+      en: "close-up: {B} kisses {A}'s shoulder from behind; {A}'s shoulder and cheek and {B}'s face in profile; a quick cut",
+      p: "แทรกตัดเร็ว · จูบไหล่จากด้านหลัง" },
+    { id: "sweat", label: "เหงื่อไหลตามต้นคอ", defR: true, defSoft: false, after: 3,
+      s: "ecu", a: "eye", l: "100", m: "tilt", d: 1.5, c: "A", light: "back", ward: "slipping",
+      th: "ภาพใกล้ชัดตื้น เหงื่อไหลตามต้นคอ{A} เห็นข้างคอและใบหน้า{A}ด้านข้าง ตัดเร็ว",
+      en: "extreme close-up, shallow focus: a bead of sweat runs down {A}'s nape; {A}'s neck and face in partial profile; a quick cut",
+      p: "แทรกตัดเร็ว · เหงื่อตามต้นคอ" },
+    { id: "stomach", label: "จูบหน้าท้อง ผ้าคลุมอก", defR: true, defSoft: false, after: 4,
+      s: "cu", a: "eye", l: "85", m: "static", d: 2, c: "AB", light: "golden", ward: "covered",
+      th: "ภาพใกล้ชัดตื้น {B}จูบหน้าท้อง{A} ผ้าปูขาวคลุมช่วงอก{A} ไม่เห็นหน้าอก เห็นลำตัวช่วงท้องและใบหน้า{B} ตัดเร็ว",
+      en: "close-up, shallow focus: {B} kisses {A}'s stomach; a white sheet covers {A}'s chest; no breasts visible; {A}'s midriff and {B}'s face in frame; a quick cut",
+      p: "แทรกตัดเร็ว · จูบหน้าท้อง" },
+    { id: "ceiling", label: "มุมต่ำ แหงนมองเพดาน", defR: true, defSoft: false, after: 4,
+      s: "mcu", a: "low", l: "35", m: "static", d: 2, c: "A", light: "back", ward: "covered",
+      th: "มุมต่ำ เห็นเฉพาะใบหน้าและไหล่ของ{A} {A}แหงนมองเพดาน ตาปรือ หายใจแรง ผ้าคลุมถึงไหล่ ไม่เห็นช่วงอก ตัดเร็ว",
+      en: "low angle, only {A}'s face and shoulders in frame; {A} looks up at the ceiling, eyes half-closed, breathing hard; a cloth covers to the shoulders; no chest visible; a quick cut",
+      p: "แทรกตัดเร็ว · มุมต่ำแหงนเพดาน" },
+    { id: "topkiss", label: "มุมสูง แผ่นหลังก้มจูบ", defR: true, defSoft: false, after: 4,
+      s: "ms", a: "top", l: "35", m: "static", d: 2, c: "AB", light: "back", ward: "covered",
+      th: "มุมสูงจากเพดาน เห็นแผ่นหลังเปลือยของ{B}ที่ก้มลงจูบ{A} ใบหน้า{A}เห็นบางส่วนใต้ไหล่{B} ผ้าปูขาวคลุมถึงเอว ไม่เห็นหน้าอกหรือส่วนล่าง ตัดเร็ว",
+      en: "high angle from the ceiling: {B}'s bare back as {B} leans down to kiss {A}; {A}'s face is partly visible under {B}'s shoulder; a white sheet covers to the waist; no chest or lower body visible; a quick cut",
+      p: "แทรกตัดเร็ว · มุมสูงจากเพดาน" },
+    { id: "hair", label: "เงยหน้า ผมยุ่งปรกหน้า", defR: false, defSoft: false, after: 4,
+      s: "cu", a: "high", l: "85", m: "static", d: 1.5, c: "A", light: "golden", ward: "covered",
+      th: "ภาพใกล้ {A}เงยหน้า ผมยุ่งปรกหน้า เห็นใบหน้า{A} ตัดเร็ว",
+      en: "close-up: {A} tilts their head back, messy hair across the face, {A}'s face visible; a quick cut",
+      p: "แทรกตัดเร็ว · เงยหน้าผมยุ่ง" },
+    { id: "pillow", label: "นิ้วประสานกดลงบนหมอน", defR: true, defSoft: false, after: 6,
+      s: "ins", a: "over", l: "100", m: "static", d: 1.5, c: "AB", light: "golden", ward: "covered",
+      th: "อินเสิร์ต นิ้วมือ{A}กับ{B}ประสานกันกดลงบนหมอน เห็นแต่มือ ไม่เห็นใบหน้า ตัดเร็ว",
+      en: "insert: {A} and {B}'s fingers interlace and press into the pillow; hands only, no faces in frame; a quick cut",
+      p: "แทรกตัดเร็ว · นิ้วประสานกดหมอน" },
+    { id: "grip", label: "มือกำผ้าปูแน่น", defR: true, defSoft: false, after: 6,
+      s: "ins", a: "eye", l: "100", m: "static", d: 1.5, c: "A", light: "golden", ward: "covered",
+      th: "อินเสิร์ต มือ{A}กำผ้าปูแน่น เส้นเอ็นหลังมือตึง เห็นแต่มือ ไม่เห็นใบหน้า ตัดเร็ว",
+      en: "insert: {A}'s hand grips the sheet tight, tendons tight across the back of the hand; hand only, no face in frame; a quick cut",
+      p: "แทรกตัดเร็ว · มือกำผ้าปู" },
+    { id: "blanket", label: "ผ้าห่มหลุดจากขอบเตียง", defR: false, defSoft: false, after: 7,
+      s: "ins", a: "eye", l: "50", m: "static", d: 1.5, c: "", light: "soft", ward: "full",
+      th: "อินเสิร์ต ผ้าห่มถูกดึงหลุดจากขอบเตียง ไม่มีคนในเฟรม ตัดเร็ว",
+      en: "insert: a blanket is pulled off the edge of the bed; no one in frame; a quick cut",
+      p: "แทรกตัดเร็ว · ผ้าห่มหลุดขอบเตียง" },
+    { id: "lamp", label: "โคมไฟหัวเตียงไหว", defR: false, defSoft: false, after: 7,
+      s: "ins", a: "eye", l: "50", m: "static", d: 1.5, c: "", light: "golden", ward: "full",
+      th: "อินเสิร์ต โคมไฟหัวเตียงไหว แสงกะพริบ ไม่มีคนในเฟรม ตัดเร็ว",
+      en: "insert: the bedside lamp sways, the light flickering; no one in frame; a quick cut",
+      p: "แทรกตัดเร็ว · โคมไฟหัวเตียงไหว" },
+    { id: "shadow", label: "เงาสองร่างบนผนัง", defR: false, defSoft: false, after: 7,
+      s: "ms", a: "eye", l: "35", m: "static", d: 2, c: "", light: "back", ward: "covered",
+      th: "ภาพเงาสองร่างบนผนังขยับเข้าหากัน เห็นแต่เงา ไม่เห็นใบหน้าหรือรายละเอียดร่างกาย ตัดเร็ว",
+      en: "two shadows on the wall move closer together; shadows only, no faces or body detail; a quick cut",
+      p: "แทรกตัดเร็ว · เงาสองร่างบนผนัง" }
+  ];
+
   const SCENE_TEMPLATES = [
     {
       id: "dialogue", name: "คุยกัน 2 คน", roles: "AB",
@@ -167,7 +258,7 @@
           pl = { in: t, inEn: t, room: t, roomEn: t, cut: t, cutEn: t, sil: t, silEn: t, morn: t, mornEn: t };
         }
         const r = o.heat === "r";
-        const out = r ? [
+        const body = r ? [
           S("est","eye","35","pushin",4,"AB",
             "ไวด์"+pl.room+" แสงอุ่นต่ำ {A}กับ{B}ยืนหันหน้าเข้าหากันกลางห้อง {A}ซ้าย {B}ขวา ห่างกันครึ่งก้าว สบตากัน เห็นใบหน้าทั้งคู่ แสงขอบที่ไหล่ กล้องดันเข้าช้า",
             "wide of "+pl.roomEn+"; {A} and {B} stand facing each other in the middle of the room, {A} on the left, {B} on the right, half a step apart, holding eye contact, both faces visible to camera, rim light on their shoulders; slow push-in",
@@ -250,6 +341,7 @@
             "backlit silhouettes against "+pl.silEn+", facing each other in profile, both profiles visible; the camera pulls out slowly and holds before a fade, with no anatomical detail",
             "เงาทาบแสงย้อน ตัดก่อนจุดสูงสุด",{light:"back",ward:"loosened"})
         ];
+        const out = interleaveLoveInserts(body, o);
         if (o.morning) out.push(
           S("est","eye","35","tilt",4,"",
             pl.morn+(r ? " ผ้าปูที่นอนยังยุ่ง แสงเช้าอ่อนผ่านม่าน" : " แสงนุ่มผ่านผ้าม่าน"),
@@ -410,5 +502,5 @@
     cabin: { th: "กระท่อมริมทะเล", en: "a cabin by the sea" }
   };
 
-  window.GMData = { SIZES, ANGLES, LENSES, MOVES, LIGHTS, POSITIONS, WARDS, SCENE_TEMPLATES, STRUCTURES, DEMO, LOVE_PLACE };
+  window.GMData = { SIZES, ANGLES, LENSES, MOVES, LIGHTS, POSITIONS, WARDS, SCENE_TEMPLATES, STRUCTURES, DEMO, LOVE_PLACE, LOVE_INSERTS, selectedLoveInserts };
 })();

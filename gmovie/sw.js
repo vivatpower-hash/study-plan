@@ -1,5 +1,5 @@
 /* G-movie service worker — own scope (/study-plan/gmovie/) and own cache prefix. */
-const VERSION = "1.0.6";
+const VERSION = "1.0.7";
 const PREFIX = "gmovie-app-";
 const CACHE = PREFIX + VERSION;
 const CORE = ["./", "index.html", "styles.css", "data.js", "prompts.js", "app.js", "manifest.webmanifest",

@@ -84,3 +84,7 @@ select.inp{-webkit-appearance:none;appearance:none;background-image:linear-gradi
   .shot .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:620px){.g3,.g2,.g4{grid-template-columns:1fr}.libcard,.libcard.loc{grid-template-columns:1fr}}
+
+.inserts{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:8px}
+.inserts .check{width:100%;min-width:0;align-items:flex-start}
+@media (max-width:620px){.inserts{grid-template-columns:1fr}}

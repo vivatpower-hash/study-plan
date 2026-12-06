@@ -79,7 +79,7 @@
     return base.build(opts).map((x) => ({
       id: uid(), size: x.s, angle: x.a, lens: String(x.l), move: x.m, light: x.light || defLight, dur: x.d,
       chars: String(x.c || "").split("").map((r) => roles[r]).filter((id, i, a) => id && a.indexOf(id) === i),
-      action: fill(x.th), actionEn: fill(x.en), purpose: fill(x.p), beat: x.beat || "", text: "", endState: "", refOff: [], ward: x.ward || "full"
+      action: fill(x.th), actionEn: fill(x.en), purpose: fill(x.p), beat: x.beat || "", text: "", endState: "", refOff: [], ward: x.ward || "full", insert: !!x.insert
     }));
   }
   function sceneChars(s) {
@@ -285,11 +285,14 @@
       <label class="fld">ตำแหน่งในเฟรม</label><select class="inp" data-act-change="pos" data-v="${r}">${Object.entries(D.POSITIONS).map(([k, [th]]) => `<option value="${k}"${(((s.positions || {})[(s.roles || {})[r]]) || ({ A: "left", B: "right", C: "center" })[r]) === k ? " selected" : ""}>${esc(th)}</option>`).join("")}</select></div>`;
     const roles = (base.roles || "AB");
     const isCustomNew = s.template === "__custom";
+    const pickedIns = (base.id === "love" && D.selectedLoveInserts) ? D.selectedLoveInserts(opts) : [];
+    const pickedIds = new Set(pickedIns.map((x) => x.id));
+    const insertHTML = (base.id === "love" && D.LOVE_INSERTS) ? `<div style="margin-top:12px"><h2 style="margin-bottom:4px">ช็อตแทรกตัดเร็ว</h2><p class="note">ช็อตสั้น 1–2 วินาที คั่นฉากหลัก ตัดแบบหนังเรต R ไม่โป๊เปลือย</p><div class="inserts">${D.LOVE_INSERTS.map((ins) => `<label class="check"><input type="checkbox" data-act-change="inserts" data-v="${esc(ins.id)}"${pickedIds.has(ins.id) ? " checked" : ""}>${esc(ins.label)}</label>`).join("")}</div></div>` : "";
     return `
       <div class="toolbar"><h1>สร้างฉาก</h1>${sceneSelect()}<span class="note">${esc(s.happen)}</span></div>
       <div class="block"><h2>1. แม่แบบฉาก</h2><div class="chips">${builtins}${customs}<button class="chip${isCustomNew ? " on" : ""}" data-act="tpl" data-v="__custom">สร้างแม่แบบเอง<small>ทำช็อตเองแล้วบันทึกไว้ใช้ซ้ำ</small></button></div>
         ${isCustomNew ? `<p class="note" style="margin-top:8px">เริ่มสตอรี่บอร์ดเปล่า เพิ่ม/แก้ช็อตเอง แล้วกด “บันทึกเป็นแม่แบบ” ในแท็บสตอรี่บอร์ด แม่แบบจะขึ้นเป็น ★ ที่นี่</p><button class="btn dark" data-act="blankBoard" style="margin-top:6px">เริ่มสตอรี่บอร์ดเปล่า</button>` : ""}
-        ${optHTML || showThird ? `<div class="chips" style="margin-top:10px">${showThird ? `<label class="check"><input type="checkbox" data-act-change="opt" data-v="third"${third ? " checked" : ""}${t.forced ? " disabled" : ""}>คนที่สามเดินเข้ามา</label>` : ""}${optHTML}</div>` : ""}${optCustomFields ? `<div style="margin-top:8px">${optCustomFields}</div>` : ""}</div>
+        ${optHTML || showThird ? `<div class="chips" style="margin-top:10px">${showThird ? `<label class="check"><input type="checkbox" data-act-change="opt" data-v="third"${third ? " checked" : ""}${t.forced ? " disabled" : ""}>คนที่สามเดินเข้ามา</label>` : ""}${optHTML}</div>` : ""}${optCustomFields ? `<div style="margin-top:8px">${optCustomFields}</div>` : ""}${insertHTML}</div>
       ${isCustomNew ? "" : `<div class="block"><h2>2. ตัวละครและตำแหน่ง (ล็อกเส้น 180 องศา)</h2><div class="grid g3">
         ${roles.includes("A") || true ? role("A", "ตัวละคร A") : ""}${roles.includes("B") || roles.length > 1 ? role("B", "ตัวละคร B") : ""}${needC || roles.includes("C") ? role("C", "ตัวละคร C (เข้ามาทีหลัง)") : ""}</div></div>
       <div class="grid g2">
@@ -323,7 +326,7 @@
     const cards = s.shots.map((sh, i) => {
       const cand = P.refCandidates(sh, ctx);
       return `<article class="card shot" data-shot="${sh.id}">
-        <div class="hd"><h3>ช็อต ${i + 1} · ${esc(D.SIZES[sh.size] ? D.SIZES[sh.size][0] : sh.size)}</h3><span class="pill">${esc(sh.dur)} วิ</span>
+        <div class="hd"><h3>ช็อต ${i + 1} · ${esc(D.SIZES[sh.size] ? D.SIZES[sh.size][0] : sh.size)}</h3><span class="pill">${esc(sh.dur)} วิ</span>${sh.insert ? `<span class="pill light">แทรกตัดเร็ว</span>` : ""}
           <button class="btn small" data-act="mv" data-id="${sh.id}" data-v="-1" aria-label="เลื่อนขึ้น"${i === 0 ? " disabled" : ""}>▲</button><button class="btn small" data-act="mv" data-id="${sh.id}" data-v="1" aria-label="เลื่อนลง"${i === s.shots.length - 1 ? " disabled" : ""}>▼</button><button class="btn small danger" data-act="delShot" data-id="${sh.id}" aria-label="ลบช็อต">✕</button></div>
         ${sh.beat ? `<span class="pill light">เริ่มจังหวะ: ${esc(sh.beat)}</span>` : ""}
         <label class="fld">เกิดอะไรในช็อต (${state.lang === "en" ? "ใช้กับพรอมต์ EN" : "ใช้กับพรอมต์ TH"})</label><textarea class="inp" rows="2" data-k="shot" data-id="${sh.id}" data-f="${af}">${esc(sh[af])}</textarea>
@@ -558,7 +561,7 @@
       const n = await askText("ชื่อแม่แบบ", s.beat || "แม่แบบของฉัน"); if (!n) return;
       const inv = {}; Object.entries(s.roles || {}).forEach(([r, id]) => { if (id) inv[id] = r; });
       const nameTo = (txt) => { let t = String(txt || ""); Object.entries(inv).forEach(([id, r]) => { const c = p.characters.find((x) => x.id === id); if (c && c.name) t = t.split(c.name).join("{" + r + "}"); }); return t; };
-      const shots = s.shots.map((x) => ({ s: x.size, a: x.angle, l: x.lens, m: x.move, light: x.light, d: x.dur, c: x.chars.map((id) => inv[id] || "").join(""), th: nameTo(x.action), en: nameTo(x.actionEn), p: nameTo(x.purpose), beat: x.beat, ward: x.ward || "full" }));
+      const shots = s.shots.map((x) => ({ s: x.size, a: x.angle, l: x.lens, m: x.move, light: x.light, d: x.dur, c: x.chars.map((id) => inv[id] || "").join(""), th: nameTo(x.action), en: nameTo(x.actionEn), p: nameTo(x.purpose), beat: x.beat, ward: x.ward || "full", insert: !!x.insert }));
       state.customTemplates.push({ id: "ct-" + uid(), name: n, shots }); save(); toast("บันทึกแม่แบบแล้ว ใช้ได้ในหน้าสร้างฉาก");
     },
     clip(v) { ui.clip = +v; render(true); },
@@ -573,6 +576,14 @@
     sceneChar(el) { const s = proj().scenes.find((x) => x.id === el.dataset.id); const v = el.dataset.v; s.charIds = el.checked ? [...new Set([...s.charIds, v])] : s.charIds.filter((x) => x !== v); save(); },
     sceneProp(el) { const s = scene(); const v = el.dataset.v; s.propIds = el.checked ? [...new Set([...(s.propIds || []), v])] : (s.propIds || []).filter((x) => x !== v); save(); },
     opt(el) { const s = scene(); s.opts = Object.assign({}, s.opts, { [el.dataset.v]: el.checked }); save(); render(true); },
+    inserts(el) {
+      const s = scene();
+      const ids = (D.LOVE_INSERTS || []).map((x) => x.id);
+      const cur = new Set((D.selectedLoveInserts(s.opts) || []).map((x) => x.id));
+      if (el.checked) cur.add(el.dataset.v); else cur.delete(el.dataset.v);
+      s.opts = Object.assign({}, s.opts, { inserts: ids.filter((id) => cur.has(id)) });
+      save(); render(true);
+    },
     role(el) { const s = scene(); s.roles = Object.assign({}, s.roles, { [el.dataset.v]: el.value }); if (el.value && !s.charIds.includes(el.value)) s.charIds.push(el.value); save(); render(true); },
     pos(el) { const s = scene(); const id = (s.roles || {})[el.dataset.v]; if (!id) { toast("เลือกตัวละครก่อน"); render(true); return; } s.positions = Object.assign({}, s.positions, { [id]: el.value }); save(); },
     shotChar(el) { const sh = scene().shots.find((x) => x.id === el.dataset.id); const v = el.dataset.v; sh.chars = el.checked ? [...sh.chars.filter((x) => x !== v), v] : sh.chars.filter((x) => x !== v); save(); render(true); },

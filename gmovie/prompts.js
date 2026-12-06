@@ -343,14 +343,21 @@
       cur.push(i); t += d;
     });
     if (cur.length) clips.push(cur);
-    // merge a too-short tail into the previous clip when it fits
+    const sum = (c) => c.reduce((a, i) => a + Math.min(MAX_CLIP, Math.max(0.5, +shots[i].dur || 3)), 0);
+    const insertHeavy = (c) => c.some((i) => shots[i] && shots[i].insert);
+    // merge a too-short tail into the previous clip when it fits, but keep insert-heavy clips small enough for the H3 character cap
     for (let k = clips.length - 1; k > 0; k--) {
-      const sum = (c) => c.reduce((a, i) => a + Math.min(MAX_CLIP, Math.max(0.5, +shots[i].dur || 3)), 0);
-      if (sum(clips[k]) < MIN_CLIP && sum(clips[k - 1]) + sum(clips[k]) <= MAX_CLIP && clips[k - 1].length + clips[k].length <= MAX_REFS) {
-        clips[k - 1] = clips[k - 1].concat(clips[k]); clips.splice(k, 1);
+      const merged = clips[k - 1].concat(clips[k]);
+      if (sum(clips[k]) < MIN_CLIP && sum(merged) <= MAX_CLIP && merged.length <= MAX_REFS && !(insertHeavy(merged) && merged.length > 3)) {
+        clips[k - 1] = merged; clips.splice(k, 1);
       }
     }
-    return clips;
+    const out = [];
+    clips.forEach((c) => {
+      if (!(insertHeavy(c) && c.length > 3)) { out.push(c); return; }
+      for (let i = 0; i < c.length; i += 3) out.push(c.slice(i, i + 3));
+    });
+    return out;
   }
 
   /* timeline in half-second units: master ranges sum exactly to D, each shot ≥1.5 s, micro-beats 3-5 */
@@ -536,13 +543,13 @@
     shots.forEach((s, i) => {
       if (i === 0 && !big.has(s.size)) W[i].push("ช็อตแรกควรเป็นไวด์เปิดฉาก ให้คนดูรู้ว่าอยู่ที่ไหน");
       const d = +s.dur;
-      if (d < 2 || d > 5) W[i].push("ความยาวควรอยู่ 2–5 วินาที");
-      if (i > 0) {
+      if (!s.insert && (d < 2 || d > 5)) W[i].push("ความยาวควรอยู่ 2–5 วินาที");
+      if (i > 0 && !s.insert) {
         const p = shots[i - 1];
         const k = (x) => [x.size, x.angle, (x.chars || [])[0] || ""].join("|");
         if (k(s) === k(p)) W[i].push(`มุมซ้ำกับช็อต ${i} — เปลี่ยนขนาดภาพหรือมุมกล้อง`);
       }
-      if (i > 1) {
+      if (i > 1 && !s.insert && !shots[i - 1].insert && !shots[i - 2].insert) {
         const a = shots[i - 2], b = shots[i - 1];
         if (a.size === b.size && b.size === s.size) W[i].push("ขนาดภาพเดิม 3 ช็อตติด ภาพจะยืด");
         if (+a.dur === +b.dur && +b.dur === d) W[i].push("ความยาวเท่ากัน 3 ช็อตติด จังหวะจะแข็ง");
