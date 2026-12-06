@@ -16,6 +16,15 @@
   function sceneOpts(ctx) { return (ctx && ctx.scene && ctx.scene.opts) || {}; }
   function customPlace(ctx) { const o = sceneOpts(ctx); return o.place === "custom" ? raw(o.placeCustom) : ""; }
   function customHeat(ctx) { const o = sceneOpts(ctx); return o.heat === "custom" ? raw(o.heatCustom) : ""; }
+  /* Template location toggle (love-scene presets or typed custom). Empty if the scene has no place option. */
+  function templatePlace(ctx, en) {
+    const o = sceneOpts(ctx);
+    if (!o.place) return "";
+    if (o.place === "custom") return raw(o.placeCustom);
+    const pack = D.LOVE_PLACE && D.LOVE_PLACE[o.place];
+    if (pack) return en ? pack.en : pack.th;
+    return "";
+  }
   function actionOf(shot, lang, ctx) {
     let a = clean(lang === "en" ? (shot.actionEn || shot.action) : (shot.action || shot.actionEn));
     const mood = customHeat(ctx);
@@ -23,12 +32,16 @@
     return a;
   }
   function settingText(ctx, en, nameOnly) {
-    const custom = customPlace(ctx), det = clean(ctx.scene && ctx.scene.detail);
-    if (custom) return [custom, det].filter(Boolean).join(en ? ", " : " ");
-    const loc = ctx.locById && ctx.locById[ctx.scene.locationId];
-    if (!loc) return det || "";
-    const name = nameOnly ? loc.name : [loc.name, clean(loc.text)].filter(Boolean).join(en ? ": " : " ");
-    return [name, det].filter(Boolean).join(en ? ", " : " ");
+    const bits = [];
+    const tmpl = templatePlace(ctx, en);
+    if (tmpl) bits.push(tmpl);
+    const loc = ctx.locById && ctx.scene && ctx.locById[ctx.scene.locationId];
+    if (loc) {
+      bits.push(nameOnly ? loc.name : [loc.name, clean(loc.text)].filter(Boolean).join(en ? ": " : " "));
+    }
+    const det = clean(ctx.scene && ctx.scene.detail);
+    if (det) bits.push(det);
+    return bits.join(en ? ", " : " ");
   }
   function posOf(ctx, id) {
     const p = (ctx.scene.positions || {})[id];
@@ -113,14 +126,14 @@
     const dur = +shot.dur || 3;
     if (en) return [
       `Use this still as the first frame. ${dur} seconds, one continuous shot.`,
-      `Locked: ${nm.length ? joinNames(nm, "en") + "'s faces, hair and wardrobe, " : ""}${posTxt ? posTxt + ", " : ""}${customPlace(ctx) || "the location"} and the lighting.`,
+      `Locked: ${nm.length ? joinNames(nm, "en") + "'s faces, hair and wardrobe, " : ""}${posTxt ? posTxt + ", " : ""}${settingText(ctx, true, true) || "the location"} and the lighting.`,
       `Moves: ${act}.`,
       `Camera: ${move}, ${size}.`,
       `First second holds the frame, the middle performs the action, the last second holds the final pose. No cut, no new people.`
     ].join("\n");
     return [
       `ใช้ภาพนิ่งนี้เป็นเฟรมแรก ยาว ${dur} วินาที ช็อตเดียวต่อเนื่อง`,
-      `ล็อก: ${nm.length ? "ใบหน้า ผม ชุดของ" + joinNames(nm, "th") + " " : ""}${posTxt ? "ตำแหน่ง " + posTxt + " " : ""}${customPlace(ctx) || "สถานที่"} และแสง`,
+      `ล็อก: ${nm.length ? "ใบหน้า ผม ชุดของ" + joinNames(nm, "th") + " " : ""}${posTxt ? "ตำแหน่ง " + posTxt + " " : ""}${settingText(ctx, false, true) || "สถานที่"} และแสง`,
       `ขยับ: ${act}`,
       `กล้อง: ${move} ${size}`,
       `วินาทีแรกคงเฟรม กลางคลิปทำแอ็กชัน วินาทีสุดท้ายคงท่านิ่ง ห้ามตัดฉาก ห้ามมีคนใหม่`

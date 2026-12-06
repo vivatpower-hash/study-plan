@@ -73,10 +73,10 @@
       options: [{ key: "insert", label: "เพิ่มอินเสิร์ตมือ/พร็อพ", def: true }],
       build(o) {
         const out = [
-          S("est","eye","35","static",4,"AB","{A}กับ{B}อยู่ใน{L} {A}ซ้าย {B}ขวา","{A} and {B} in {L}, {A} on the left, {B} on the right","เปิดโลกและบอกตำแหน่ง"),
+          S("est","eye","35","static",4,"AB","{A}กับ{B}อยู่ใน{L} {A}ซ้าย {B}ขวา หันหน้าเข้าหากัน เห็นใบหน้าทั้งคู่","{A} and {B} face each other in {L}, {A} left, {B} right, faces visible","เปิดโลกและบอกตำแหน่ง"),
           S("two","eye","50","static",3,"AB","ทั้งคู่เริ่มคุยกัน","the two begin talking","ติดตัวละคร เริ่มบทสนทนา"),
-          S("ots","eye","50","static",3,"BA","ข้ามไหล่{A} เห็น{B}พูด","over {A}'s shoulder, {B} speaks","ฟังฝั่ง{B}"),
-          S("ots","eye","50","static",3,"AB","ข้ามไหล่{B} เห็น{A}ฟังแล้วตอบ","over {B}'s shoulder, {A} listens and answers","{A}ตอบ")
+          S("ots","eye","50","static",3,"BA","ข้ามไหล่{A} {A}หันหลังให้กล้องเล็กน้อย เห็นใบหน้า{B} พูด","over {A}'s shoulder, back to camera, {B}'s face visible, speaking","ฟังฝั่ง{B}"),
+          S("ots","eye","50","static",3,"AB","ข้ามไหล่{B} {B}หันหลังให้กล้องเล็กน้อย เห็นใบหน้า{A} ฟังแล้วตอบ","over {B}'s shoulder, back to camera, {A}'s face visible, answering","{A}ตอบ")
         ];
         if (o.insert) out.push(S("ins","over","85","static",2,"A","มือ{A}ขยับบนโต๊ะช้าๆ","{A}'s hand moves slowly on the table","รายละเอียดอารมณ์"));
         if (o.third) {
@@ -109,7 +109,7 @@
       build(o) {
         const out = [];
         if (o.meet) out.push(
-          S("est","eye","35","static",4,"AB","{A}กับ{B}อยู่คนละมุมของ{L}","{A} and {B} at opposite sides of {L}","เปิดโลก",{beat:"เจอกัน"}),
+          S("est","eye","35","static",4,"AB","{A}กับ{B}อยู่คนละมุมของ{L} {A}ซ้าย {B}ขวา หันหน้าเข้าหากันจากระยะไกล เห็นใบหน้าทั้งคู่","{A} and {B} at opposite sides of {L}, {A} on the left, {B} on the right, facing each other from a distance, both faces visible to camera","เปิดโลก",{beat:"เจอกัน"}),
           S("ms","eye","50","track",3,"A","{A}เดินเข้ามาแล้วเห็น{B}","{A} walks in and notices {B}","พบกัน"));
         if (o.eyes) out.push(
           S("cu","eye","85","static",2.5,"B","{B}เงยหน้าสบตา{A}","{B} looks up and meets {A}'s eyes","สบตา",{beat:"สบตา"}),
@@ -123,7 +123,7 @@
           S("two","eye","50","static",3,"AB","ทั้งคู่ถอยออก หัวเราะเขิน","they pull back and laugh shyly","คลายความตึง"));
         if (o.kiss) out.push(
           S("ms","eye","85","orbit",4,"AB","ทั้งคู่โน้มเข้าหากัน กล้องค่อยๆ หลบไปที่เงาบนผนัง","they lean in; the camera drifts away to their shadows on the wall","จูบแบบตัดหลบ",{beat:"จูบ",light:"back"}),
-          S("wide","eye","35","pullout",4,"AB","ภาพไกล เห็นแค่เงาสองคนชิดกันข้างหน้าต่าง","wide view, only two silhouettes close together by the window","ปิดจังหวะแบบนัย",{light:"back"}));
+          S("wide","eye","35","pullout",4,"AB","ภาพไกล เงาสองคนหันหน้าเข้าหากันข้างหน้าต่าง เห็นโปรไฟล์ใบหน้าทั้งคู่","wide view, two silhouettes by the window facing each other in profile, both profiles visible","ปิดจังหวะแบบนัย",{light:"back"}));
         if (o.morning) out.push(
           S("est","eye","35","static",3,"","แสงเช้าส่องเข้ามา ถ้วยกาแฟสองใบบนโต๊ะ","morning light falls in; two coffee cups on the table","เวลาผ่านไป",{beat:"เช้าวันต่อมา",light:"morning"}),
           S("ms","eye","50","static",3,"B","{B}ยืนข้างหน้าต่าง ยิ้มกับตัวเอง","{B} stands by the window, smiling to herself","ผลของคืนนั้น",{light:"morning"}),
@@ -147,89 +147,89 @@
       ],
       build(o) {
         const packs = {
-          bedroom: { room:"ห้องนอนแสงอุ่นต่ำ", roomEn:"a bedroom in warm low light", cut:"ผ้าม่านพลิ้วตามลมเบาๆ", cutEn:"the curtain stirs in a soft breeze", sil:"หน้าต่างห้องนอน", silEn:"the bedroom window", morn:"แสงเช้าลอดม่านเข้ามาในห้องนอน", mornEn:"soft morning light filters through the bedroom curtains" },
-          hotel: { room:"ห้องพักโรงแรมแสงโคมอุ่น", roomEn:"a hotel room lit by warm lamps", cut:"เปลวเทียนหรือโคมข้างเตียงสั่นเล็กน้อย", cutEn:"a bedside lamp or candle flame flickers gently", sil:"หน้าต่างห้องพักกับไฟเมืองด้านนอก", silEn:"the hotel window and the city lights beyond", morn:"แสงเช้าลอดม่านเข้ามาในห้องพักโรงแรม", mornEn:"soft morning light filters through the hotel curtains" },
-          rain: { room:"ห้องแสงอุ่น ริมหน้าต่างที่ฝนตกกระทบกระจก", roomEn:"a warmly lit room by a window with rain on the glass", cut:"ฝนเม็ดละเอียดไหลลงกระจกหน้าต่าง", cutEn:"fine rain streaks down the window glass", sil:"หน้าต่างที่มีฝนไหล", silEn:"a rain-streaked window", morn:"แสงเช้าหลังฝน หยดน้ำยังค้างบนกระจก", mornEn:"morning light after the rain, droplets still on the glass" },
-          bath: { room:"ห้องน้ำแสงอุ่น มีอ่างอาบน้ำ", roomEn:"a warmly lit bathroom with a bathtub", cut:"ไอน้ำเกาะกระจก ผิวน้ำในอ่างสั่นเบาๆ", cutEn:"steam on the glass, the bathwater rippling softly", sil:"กระจกหรือหน้าต่างฝ้าห้องน้ำ", silEn:"the bathroom's frosted window or mirror", morn:"แสงเช้าส่องเข้ามาในห้องน้ำ ไอน้ำจางแล้ว", mornEn:"morning light in the bathroom after the steam has thinned" },
-          sofa: { room:"ห้องนั่งเล่นแสงโคมอุ่น มีโซฟา", roomEn:"a living room with a sofa, lit by warm lamps", cut:"ผ้าห่มบนโซฟาหรือแสงโคมตั้งพื้น", cutEn:"a throw on the sofa, or a floor lamp glowing", sil:"หน้าต่างห้องนั่งเล่น", silEn:"the living-room window", morn:"แสงเช้าลอดม่านเข้ามาในห้องนั่งเล่น", mornEn:"morning light filters through the curtains into the living room" },
-          car: { room:"ภายในรถ แสงโคมไฟถนนตัดเข้ามา", roomEn:"inside a car, streetlights cutting in", cut:"แสงไฟรถหรือฝนผ่านกระจกหน้า", cutEn:"passing lights or rain on the windshield", sil:"กระจกรถกับแสงข้างนอก", silEn:"the car windows against the lights outside", morn:"แสงเช้าลอดเข้ามาในรถ", mornEn:"morning light spilling into the car" },
-          cabin: { room:"กระท่อมไม้ริมทะเล แสงอุ่น", roomEn:"a wooden cabin by the sea, in warm light", cut:"ม่านโปร่งพลิ้วข้างหน้าต่างกระท่อม", cutEn:"a sheer curtain stirring at the cabin window", sil:"หน้าต่างกระท่อมกับทะเลด้านนอก", silEn:"the cabin window with the sea beyond", morn:"แสงเช้าทะเลลอดเข้ามาในกระท่อม", mornEn:"morning sea light filters into the cabin" }
+          bedroom: { in:"ในห้องนอน", inEn:"in the bedroom", room:"ห้องนอนแสงอุ่นต่ำ", roomEn:"a bedroom in warm low light", cut:"ผ้าม่านพลิ้วตามลมเบาๆ", cutEn:"the curtain stirs in a soft breeze", sil:"หน้าต่างห้องนอน", silEn:"the bedroom window", morn:"แสงเช้าลอดม่านเข้ามาในห้องนอน", mornEn:"soft morning light filters through the bedroom curtains" },
+          hotel: { in:"ในห้องพักโรงแรม", inEn:"in the hotel room", room:"ห้องพักโรงแรมแสงโคมอุ่น", roomEn:"a hotel room lit by warm lamps", cut:"เปลวเทียนหรือโคมข้างเตียงสั่นเล็กน้อย", cutEn:"a bedside lamp or candle flame flickers gently", sil:"หน้าต่างห้องพักกับไฟเมืองด้านนอก", silEn:"the hotel window and the city lights beyond", morn:"แสงเช้าลอดม่านเข้ามาในห้องพักโรงแรม", mornEn:"soft morning light filters through the hotel curtains" },
+          rain: { in:"ริมหน้าต่างฝนตก", inEn:"by the rainy window", room:"ห้องแสงอุ่น ริมหน้าต่างที่ฝนตกกระทบกระจก", roomEn:"a warmly lit room by a window with rain on the glass", cut:"ฝนเม็ดละเอียดไหลลงกระจกหน้าต่าง", cutEn:"fine rain streaks down the window glass", sil:"หน้าต่างที่มีฝนไหล", silEn:"a rain-streaked window", morn:"แสงเช้าหลังฝน หยดน้ำยังค้างบนกระจก", mornEn:"morning light after the rain, droplets still on the glass" },
+          bath: { in:"ในห้องน้ำ", inEn:"in the bathroom", room:"ห้องน้ำแสงอุ่น มีอ่างอาบน้ำ", roomEn:"a warmly lit bathroom with a bathtub", cut:"ไอน้ำเกาะกระจก ผิวน้ำในอ่างสั่นเบาๆ", cutEn:"steam on the glass, the bathwater rippling softly", sil:"กระจกหรือหน้าต่างฝ้าห้องน้ำ", silEn:"the bathroom's frosted window or mirror", morn:"แสงเช้าส่องเข้ามาในห้องน้ำ ไอน้ำจางแล้ว", mornEn:"morning light in the bathroom after the steam has thinned" },
+          sofa: { in:"บนโซฟาในห้องนั่งเล่น", inEn:"on the sofa in the living room", room:"ห้องนั่งเล่นแสงโคมอุ่น มีโซฟา", roomEn:"a living room with a sofa, lit by warm lamps", cut:"ผ้าห่มบนโซฟาหรือแสงโคมตั้งพื้น", cutEn:"a throw on the sofa, or a floor lamp glowing", sil:"หน้าต่างห้องนั่งเล่น", silEn:"the living-room window", morn:"แสงเช้าลอดม่านเข้ามาในห้องนั่งเล่น", mornEn:"morning light filters through the curtains into the living room" },
+          car: { in:"ในรถ", inEn:"inside the car", room:"ภายในรถ แสงโคมไฟถนนตัดเข้ามา", roomEn:"inside a car, streetlights cutting in", cut:"แสงไฟรถหรือฝนผ่านกระจกหน้า", cutEn:"passing lights or rain on the windshield", sil:"กระจกรถกับแสงข้างนอก", silEn:"the car windows against the lights outside", morn:"แสงเช้าลอดเข้ามาในรถ", mornEn:"morning light spilling into the car" },
+          cabin: { in:"ในกระท่อมริมทะเล", inEn:"in the cabin by the sea", room:"กระท่อมไม้ริมทะเล แสงอุ่น", roomEn:"a wooden cabin by the sea, in warm light", cut:"ม่านโปร่งพลิ้วข้างหน้าต่างกระท่อม", cutEn:"a sheer curtain stirring at the cabin window", sil:"หน้าต่างกระท่อมกับทะเลด้านนอก", silEn:"the cabin window with the sea beyond", morn:"แสงเช้าทะเลลอดเข้ามาในกระท่อม", mornEn:"morning sea light filters into the cabin" }
         };
         let pl = packs[o.place] || packs.bedroom;
         if (o.place === "custom") {
           const t = String(o.placeCustom == null ? "" : o.placeCustom).trim() || "สถานที่ที่พิมพ์เอง";
-          pl = { room: t, roomEn: t, cut: t, cutEn: t, sil: t, silEn: t, morn: t, mornEn: t };
+          pl = { in: t, inEn: t, room: t, roomEn: t, cut: t, cutEn: t, sil: t, silEn: t, morn: t, mornEn: t };
         }
         const r = o.heat === "r";
         const out = r ? [
           S("est","eye","35","pushin",4,"AB",
-            "ไวด์"+pl.room+" แสงอุ่นต่ำ ไหล่และแผ่นหลังของ{A}กับ{B}รับแสงขอบ ลำตัวถูกผ้าและเงาบังไว้ กล้องดันเข้าช้า",
-            "wide of "+pl.roomEn+"; rim light on {A} and {B}'s bare shoulders and backs, bodies kept under cloth and shadow, slow push-in",
+            "ไวด์"+pl.room+" แสงอุ่นต่ำ {A}กับ{B}ยืนหันหน้าเข้าหากันกลางห้อง {A}ซ้าย {B}ขวา ห่างกันครึ่งก้าว สบตากัน เห็นใบหน้าทั้งคู่ แสงขอบที่ไหล่ ลำตัวถูกผ้าและเงาบังไว้ กล้องดันเข้าช้า",
+            "wide of "+pl.roomEn+"; {A} and {B} stand facing each other in the middle of the room, {A} on the left, {B} on the right, half a step apart, holding eye contact, both faces visible to camera, rim light on their shoulders; bodies kept under cloth and shadow; slow push-in",
             "เปิดโลก บรรยากาศแสงอุ่น",{light:"golden"}),
           S("two","eye","50","pushin",3,"AB",
-            "ทั้งคู่ชิดกันในเฟรม เสื้อเลื่อนหลุดจากหัวไหล่ ไหปลาร้าวาวในแสงอุ่น ชัดตื้น",
-            "a tight two-shot, bodies close; a shirt slips off one shoulder, collarbone gleaming in warm light, shallow focus",
+            "ทูช็อต {A}ซ้าย {B}ขวา หันหน้าเข้าหากันชิดกัน เห็นใบหน้าทั้งคู่ เสื้อเลื่อนหลุดจากหัวไหล่ข้างหนึ่ง ไหปลาร้าวาวในแสงอุ่น ชัดตื้น",
+            "a tight two-shot, {A} on the left and {B} on the right, facing each other close, both faces visible to camera; a shirt slips off one shoulder, collarbone gleaming in warm light, shallow focus",
             "ทูช็อตระยะชิด",{light:"golden"}),
           S("ecu","eye","100","static",3,"A",
-            "อีซียูผิวใกล้ๆ ที่ต้นคอหรือหัวไหล่{A} เห็นเนื้อผิวและเหงื่อวาวในแสงชัดตื้น",
-            "extreme close-up of skin texture at {A}'s nape or shoulder, a sweat sheen in shallow light",
+            "อีซียูผิวข้างคอหรือหัวไหล่ด้านข้างของ{A} {A}หันหน้าไปทาง{B} เห็นข้างแก้มหรือโปรไฟล์{A} เหงื่อวาวในแสงชัดตื้น",
+            "extreme close-up of skin on the side of {A}'s neck or shoulder; {A} is turned toward {B}, {A}'s cheek or profile visible to camera, a sweat sheen in shallow light",
             "เนื้อผิวใกล้ๆ",{light:"soft"}),
           S("mcu","eye","85","pushin",4,"B",
-            "โคลสลมหายใจหนัก {B}จูบที่คอ{A} แสงอุ่นตกบนผิวที่วาว ชัดตื้น",
-            "medium close-up, heavier breath; {B} kisses {A}'s neck, warm light on a sweat-sheen, shallow focus",
+            "โคลส {A}เป็นโปรไฟล์หรือหันหน้าเข้ากล้อง เห็นใบหน้า{A} {B}อยู่ใกล้จูบที่คอ{A} เห็นใบหน้า{B} ลมหายใจหนัก แสงอุ่นตกบนผิวที่วาว ชัดตื้น",
+            "medium close-up: {A} in profile or facing camera, {A}'s face visible; {B} close, kissing {A}'s neck, {B}'s face also visible; heavier breath, warm light on a sweat-sheen, shallow focus",
             "ลมหายใจและจูบที่คอ",{light:"golden"}),
           S("ms","over","85","tilt",4,"A",
-            "ทิลต์ช้าตามแผ่นหลังเปลือยของ{A} จากต้นคอลงถึงกลางหลัง แสงย้อนเป็นขอบบาง เหงื่อวาว กล้องไม่ต่ำกว่าราวเอว",
-            "a slow tilt down {A}'s bare back from the nape to mid-back, a thin rim of backlight on a sweat sheen; the frame stays above the waist",
+            "ทิลต์ช้าตามแผ่นหลังเปลือยของ{A} ซึ่งหันหลังให้กล้อง จากต้นคอลงถึงกลางหลัง แสงย้อนเป็นขอบบาง เหงื่อวาว กล้องไม่ต่ำกว่าราวเอว เห็นใบหน้า{B} หันมาทางกล้องที่ขอบเฟรม",
+            "a slow tilt down {A}'s bare back; {A} faces away from camera, from the nape to mid-back, a thin rim of backlight on a sweat sheen; the frame stays above the waist; {B}'s face is visible to camera at the edge of the frame",
             "ทิลต์ช้าตามแผ่นหลัง",{light:"back"}),
           S("cu","eye","85","pushin",3,"AB",
-            "จูบช้ามุมโปรไฟล์ ชัดตื้นมาก แสงย้อนวาวบนเหงื่อที่ผิว",
-            "a slow kiss in profile, very shallow depth of field, backlight catching sweat on the skin",
+            "ทั้งคู่หันหน้าเข้าหากัน จูบช้า มุมโปรไฟล์ เห็นใบหน้าทั้งคู่จากด้านข้าง ชัดตื้นมาก แสงย้อนวาวบนเหงื่อที่ผิว",
+            "they face each other and kiss slowly, seen in profile, both faces visible from the side, very shallow depth of field, backlight catching sweat on the skin",
             "จูบช้าชัดตื้น",{light:"back"}),
           S("mcu","eye","50","orbit",5,"AB",
-            "ร่างทั้งคู่ชิดติดกันใต้ผ้าขาวที่คลุมลำตัวทั้งผืน แสงวาบตามรูปใต้ผ้า กล้องออร์บิตช้า ผ้าไม่เลื่อนออก",
-            "their bodies pressed close together under a white sheet that covers them completely; light models the forms beneath the cloth as the camera slowly orbits; the sheet never slips",
+            "ทั้งคู่หันหน้าเข้าหากัน นอนชิดติดกันใต้ผ้าขาวที่คลุมลำตัวทั้งผืน เห็นใบหน้าทั้งคู่ แสงวาบตามรูปใต้ผ้า กล้องออร์บิตช้า ผ้าไม่เลื่อนออก",
+            "they lie facing each other, pressed close under a white sheet that covers them completely, both faces visible to camera; light models the forms beneath the cloth as the camera slowly orbits; the sheet never slips",
             "ชิดกันใต้ผ้า กล้องวนช้า",{light:"back"}),
           S("ins","over","100","static",3,"AB",
             "อินเสิร์ต นิ้วกำผ้าปูแน่น เส้นเอ็นหลังมือตึงในแสงข้างเตียง",
             "insert: fingers gripping the sheets tight, tendons tight across the hand in the bedside light",
             "มือกำผ้าปู",{light:"golden"}),
           S("wide","eye","35","pullout",4,"AB",
-            "ภาพเงาทาบแสงย้อนที่"+pl.sil+" ทั้งคู่ชิดกันใต้ผ้า กล้องถอยช้าแล้วค้าง ไม่เห็นรายละเอียดร่างกาย",
-            "backlit silhouettes against "+pl.silEn+", close together under the sheet; the camera pulls out slowly and holds, with no anatomical detail",
+            "ภาพเงาทาบแสงย้อนที่"+pl.sil+" ทั้งคู่หันหน้าเข้าหากัน เห็นโปรไฟล์ใบหน้าทั้งคู่ ชิดกันใต้ผ้า กล้องถอยช้าแล้วค้าง ไม่เห็นรายละเอียดร่างกาย",
+            "backlit silhouettes against "+pl.silEn+", facing each other in profile, both profiles visible, close together under the sheet; the camera pulls out slowly and holds, with no anatomical detail",
             "เงาทาบแสงย้อน ตัดก่อนจุดสูงสุด",{beat:"ตัดหลบ",light:"back"}),
           S("two","eye","50","static",5,"AB",
-            "อาฟเตอร์โกลว์ แสงอุ่นนิ่ง ทั้งคู่ยังชิดกันใต้ผ้า ลมหายใจค่อยช้าลง เหงื่อวาวบนผิว นิ้วมือประสานหลวมๆ กล้องค้างแล้วจางช้า",
-            "afterglow: still warm quiet light, they remain close under the sheet, breath slowing, a sweat sheen on the skin, fingers loosely intertwined; the camera holds, then fades slowly",
+            "อาฟเตอร์โกลว์ แสงอุ่นนิ่ง ทั้งคู่หันหน้าเข้าหากัน ยังชิดกันใต้ผ้า เห็นใบหน้าทั้งคู่ ลมหายใจค่อยช้าลง เหงื่อวาวบนผิว นิ้วมือประสานหลวมๆ กล้องค้างแล้วจางช้า",
+            "afterglow: still warm quiet light, they face each other, still close under the sheet, both faces visible, breath slowing, a sweat sheen on the skin, fingers loosely intertwined; the camera holds, then fades slowly",
             "อาฟเตอร์โกลว์",{light:"soft"})
         ] : [
           S("est","eye","35","pushin",4,"AB",
-            "ไวด์"+pl.room+" แสงอุ่นต่ำ {A}กับ{B}อยู่ในระยะยังไม่ชิด",
-            "wide of "+pl.roomEn+"; {A} and {B} stand a little apart",
+            "ไวด์"+pl.room+" แสงอุ่นต่ำ {A}กับ{B}ยืนหันหน้าเข้าหากันกลางห้อง {A}ซ้าย {B}ขวา ห่างกันครึ่งก้าว สบตากัน เห็นใบหน้าทั้งคู่ กล้องดันเข้าช้า",
+            "wide of "+pl.roomEn+"; {A} and {B} stand facing each other in the middle of the room, {A} on the left, {B} on the right, half a step apart, holding eye contact, both faces visible to camera; slow push-in",
             "เปิดโลก บรรยากาศแสงอุ่น",{light:"golden"}),
           S("two","eye","50","pushin",5,"AB",
-            "ทั้งคู่หันหน้าเข้าหากันในระยะใกล้ แสงอุ่นตกที่ข้างหน้า",
-            "a medium two-shot as they face each other in warm light",
+            "ทูช็อต {A}ซ้าย {B}ขวา หันหน้าเข้าหากันในระยะใกล้ เห็นใบหน้าทั้งคู่ แสงอุ่นตกที่ข้างหน้า",
+            "a medium two-shot, {A} on the left and {B} on the right, facing each other in warm light, both faces visible to camera",
             "ทูช็อตระยะใกล้",{light:"golden"}),
           S("cu","eye","85","static",3,"A",
-            "โคลสอัพตา{A} สบตา{B} ช้าๆ",
-            "close-up of {A}'s eyes slowly meeting {B}'s",
+            "โคลสอัพใบหน้า{A} หันหน้าเข้ากล้อง สบตา{B} ช้าๆ เห็นใบหน้า{A}",
+            "close-up of {A}'s face toward camera, slowly meeting {B}'s eyes, {A}'s face visible",
             "สบตา",{light:"soft"}),
           S("ecu","eye","85","pushin",4,"B",
-            "โคลสอัพใกล้ ลมหายใจ{B}แผ่ว ชัดตื้น",
-            "extreme close-up of {B}'s soft breath, shallow depth of field",
+            "โคลสอัพใกล้ใบหน้า{B} หันหน้าเข้ากล้องหรือเป็นโปรไฟล์ เห็นใบหน้า{B} ลมหายใจแผ่ว ชัดตื้น",
+            "extreme close-up of {B}'s face toward camera or in profile, {B}'s face visible, soft breath, shallow depth of field",
             "ความใกล้ระดับลมหายใจ",{light:"golden"}),
           S("ins","over","100","tilt",3,"AB",
-            "อินเสิร์ต มือ{A}แตะแก้มหรือข้างคอ{B}ช้าๆ",
-            "insert: {A}'s hand slowly touches {B}'s cheek or the side of the neck",
+            "อินเสิร์ต {B}หันหน้าเข้ากล้องหรือเป็นโปรไฟล์ เห็นใบหน้า{B} มือ{A}แตะแก้มหรือข้างคอ{B}ช้าๆ",
+            "insert: {B} faces camera or is in profile, {B}'s face visible; {A}'s hand slowly touches {B}'s cheek or the side of the neck",
             "รายละเอียดสัมผัส",{light:"golden"}),
           S("cu","eye","85","pushin",5,"AB",
-            "จูบช้า มุมโปรไฟล์ ชัดตื้น แสงย้อนขอบผม",
-            "a slow kiss in profile, shallow depth of field, backlight rimming the hair",
+            "ทั้งคู่หันหน้าเข้าหากัน จูบช้า มุมโปรไฟล์ เห็นใบหน้าทั้งคู่จากด้านข้าง ชัดตื้น แสงย้อนขอบผม",
+            "they face each other and kiss slowly, seen in profile, both faces visible from the side, shallow depth of field, backlight rimming the hair",
             "จูบช้าชัดตื้น",{beat:"จูบ",light:"back"}),
           S("mcu","eye","50","orbit",4,"AB",
-            "จูบลึกขึ้นเล็กน้อย กล้องออร์บิตช้าล้อมทั้งคู่ ระยะชัดตื้น",
-            "the kiss deepens slightly as the camera slowly dollies around them, shallow focus",
+            "ทั้งคู่หันหน้าเข้าหากัน จูบลึกขึ้นเล็กน้อย เห็นใบหน้าทั้งคู่ กล้องออร์บิตช้าล้อม ระยะชัดตื้น",
+            "they face each other as the kiss deepens slightly, both faces visible; the camera slowly dollies around them, shallow focus",
             "จูบลึกขึ้น กล้องวนช้า",{light:"back"}),
           S("ins","over","100","static",3,"AB",
             "อินเสิร์ต นิ้วมือทั้งคู่ประสานกันช้าๆ",
@@ -240,8 +240,8 @@
             pl.cutEn+", with no one in frame",
             "ตัดหลบ",{beat:"ตัดหลบ",light:"window"}),
           S("wide","eye","35","pullout",5,"AB",
-            "ภาพเงาทาบแสงย้อนที่"+pl.sil+" ทั้งคู่ชิดกัน กล้องถอยช้าแล้วค้างก่อนจาง ไม่เห็นรายละเอียดร่างกาย",
-            "backlit silhouettes against "+pl.silEn+", close together; the camera pulls out slowly and holds before a fade, with no anatomical detail",
+            "ภาพเงาทาบแสงย้อนที่"+pl.sil+" ทั้งคู่หันหน้าเข้าหากัน เห็นโปรไฟล์ใบหน้าทั้งคู่ กล้องถอยช้าแล้วค้างก่อนจาง ไม่เห็นรายละเอียดร่างกาย",
+            "backlit silhouettes against "+pl.silEn+", facing each other in profile, both profiles visible; the camera pulls out slowly and holds before a fade, with no anatomical detail",
             "เงาทาบแสงย้อน ตัดก่อนจุดสูงสุด",{light:"back"})
         ];
         if (o.morning) out.push(
@@ -250,12 +250,19 @@
             pl.mornEn+(r ? ", the sheets still rumpled, soft morning light through the curtains" : ", soft light through the curtains"),
             "เวลาผ่านไป แสงเช้า",{beat:"เช้าวันรุ่งขึ้น",light:"morning"}),
           S("two","eye","50","pushin",5,"AB",
-            r ? "{A}กับ{B}นอนชิดกันยิ้ม ห่อด้วยผ้าห่ม ไหล่โผล่เล็กน้อย ผ้าคลุมลำตัวตลอด"
-              : "{A}กับ{B}นอนชิดกันยิ้ม ห่อด้วยผ้าห่ม แสงเช้าอ่อน",
-            r ? "{A} and {B} lie close together smiling, wrapped in a blanket, a hint of bare shoulder, the cloth covering them throughout"
-              : "{A} and {B} lie close together smiling, wrapped in a blanket, in soft morning light",
+            r ? "{A}กับ{B}นอนหันหน้าเข้าหากัน ยิ้ม เห็นใบหน้าทั้งคู่ ห่อด้วยผ้าห่ม ไหล่ด้านข้างโผล่เล็กน้อย ผ้าคลุมลำตัวตลอด"
+              : "{A}กับ{B}นอนหันหน้าเข้าหากัน ยิ้ม เห็นใบหน้าทั้งคู่ ห่อด้วยผ้าห่ม แสงเช้าอ่อน",
+            r ? "{A} and {B} lie facing each other, smiling, both faces visible, wrapped in a blanket, a hint of bare shoulder at the side, the cloth covering them throughout"
+              : "{A} and {B} lie facing each other, smiling, both faces visible, wrapped in a blanket, in soft morning light",
             "เช้าวันรุ่งขึ้น ทั้งคู่อยู่ด้วยกัน",{light:"morning"})
         );
+        out.forEach((x) => {
+          const th = x.th || "", en = x.en || "";
+          const marks = [pl.room, pl.in, pl.cut, pl.sil, pl.morn].filter(Boolean);
+          const marksEn = [pl.roomEn, pl.inEn, pl.cutEn, pl.silEn, pl.mornEn].filter(Boolean);
+          if (pl.in && !marks.some((m) => th.includes(m))) x.th = th + " " + pl.in;
+          if (pl.inEn && !marksEn.some((m) => en.includes(m))) x.en = en + " " + pl.inEn;
+        });
         return out;
       }
     },
@@ -266,7 +273,7 @@
         S("est","eye","24","static",4,"AB","{A}กับ{B}ยืนเผชิญหน้ากันใน{L} {A}ซ้าย {B}ขวา","{A} and {B} face off in {L}, {A} on the left, {B} on the right","เปิดพื้นที่และฝั่ง"),
         S("mcu","low","50","pushin",2.5,"A","{A}กำหมัด ตั้งท่า","{A} clenches a fist and takes a stance","ความพร้อมฝั่ง{A}"),
         S("mcu","low","50","pushin",2.5,"B","{B}ขยับเท้า ตั้งท่า","{B} shifts footing and takes a stance","ความพร้อมฝั่ง{B}"),
-        S("ots","eye","35","hand",3,"AB","ข้ามไหล่{B} {A}พุ่งเข้ามาเหวี่ยงหมัด","over {B}'s shoulder, {A} rushes in and swings","ปะทะครั้งแรก",{beat:"ปะทะ"}),
+        S("ots","eye","35","hand",3,"AB","ข้ามไหล่{B} {B}หันหลังให้กล้องเล็กน้อย เห็นใบหน้า{A} พุ่งเข้ามาเหวี่ยงหมัด","over {B}'s shoulder; {B}'s back is toward camera, {A}'s face is visible to camera as {A} rushes in and swings","ปะทะครั้งแรก",{beat:"ปะทะ"}),
         S("ins","eye","50","static",2,"B","แขน{B}ยกกันหมัดได้ทัน","{B}'s forearm blocks the punch just in time","จังหวะตัดบนแอ็กชัน"),
         S("wide","eye","24","hand",4,"AB","ทั้งสองแลกหมัดกันต่อเนื่อง","the two trade blows","ความดุเดือด"),
         S("cu","eye","85","static",2,"A","{A}เสียหลัก ถอยไปชนโต๊ะ","{A} loses balance and stumbles back into a table","พลิกเกม"),
@@ -299,14 +306,14 @@
         S("ins","eye","50","static",2.5,"","ลูกบิดประตูหมุนเองช้าๆ","a door handle slowly turns by itself","สิ่งผิดปกติ",{light:"low",beat:"สัญญาณ"}),
         S("wide","eye","35","static",3,"A","{A}เปิดประตู ข้างในว่างเปล่า","{A} opens the door; the room is empty","หลอกให้โล่ง",{light:"low"}),
         S("cu","eye","85","static",2.5,"A","{A}ถอนหายใจโล่งอก","{A} exhales in relief","พักลมหายใจ",{light:"low"}),
-        S("ots","eye","35","rack",3,"A","ข้ามไหล่{A} มีเงาร่างหนึ่งยืนนิ่งอยู่ไกลด้านหลัง","over {A}'s shoulder, a still figure stands far behind","เผย",{light:"low",beat:"เผย"})
+        S("ots","eye","35","rack",3,"A","ข้ามไหล่{A} {A}หันหลังให้กล้องเล็กน้อย เห็นข้างแก้ม{A} มีเงาร่างหนึ่งยืนนิ่งอยู่ไกลในเฟรม","over {A}'s shoulder; {A}'s back is toward camera, {A}'s cheek visible, a still figure stands far in the frame","เผย",{light:"low",beat:"เผย"})
       ]; }
     },
     {
       id: "walk", name: "เดินคุยกัน", roles: "AB",
       desc: "แทร็กตาม ถอยนำหน้า โปรไฟล์สลับ หยุดเดินที่ประโยคสำคัญ",
       build() { return [
-        S("est","eye","24","track",4,"AB","{A}กับ{B}เดินคู่กันมาตาม{L} {A}ซ้าย {B}ขวา","{A} and {B} walk side by side through {L}, {A} on the left, {B} on the right","เปิดเส้นทาง"),
+        S("est","eye","24","track",4,"AB","{A}กับ{B}เดินคู่กันมาตาม{L} {A}ซ้าย {B}ขวา หันหน้ามาทางกล้องเล็กน้อย เห็นใบหน้าทั้งคู่","{A} and {B} walk side by side through {L}, {A} on the left, {B} on the right, slightly toward camera, both faces visible","เปิดเส้นทาง"),
         S("two","eye","35","lead",4,"AB","ทั้งคู่เดินคุยกัน","the two walk and talk","บทสนทนาเดินหน้า"),
         S("ms","eye","50","track",3,"A","{A}พูด สายตามองทาง","{A} talks, eyes on the path","ฝั่ง{A}"),
         S("ms","eye","50","track",3,"B","{B}ฟังแล้วหันมาตอบ","{B} listens, then turns to answer","ฝั่ง{B}"),
@@ -387,5 +394,15 @@
     ]
   };
 
-  window.GMData = { SIZES, ANGLES, LENSES, MOVES, LIGHTS, POSITIONS, SCENE_TEMPLATES, STRUCTURES, DEMO };
+  const LOVE_PLACE = {
+    bedroom: { th: "ห้องนอน", en: "a bedroom" },
+    hotel: { th: "ห้องพักโรงแรม", en: "a hotel room" },
+    rain: { th: "ริมหน้าต่างฝนตก", en: "by a window with rain" },
+    bath: { th: "ห้องน้ำ/อ่างอาบน้ำ", en: "a bathroom with a bathtub" },
+    sofa: { th: "โซฟาห้องนั่งเล่น", en: "a sofa in the living room" },
+    car: { th: "ในรถ", en: "inside a car" },
+    cabin: { th: "กระท่อมริมทะเล", en: "a cabin by the sea" }
+  };
+
+  window.GMData = { SIZES, ANGLES, LENSES, MOVES, LIGHTS, POSITIONS, SCENE_TEMPLATES, STRUCTURES, DEMO, LOVE_PLACE };
 })();
