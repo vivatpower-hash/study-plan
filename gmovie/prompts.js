@@ -52,6 +52,112 @@
     return "center";
   }
   function lightOf(shot, lang, ctx) { const t = L(D.LIGHTS, shot.light || "key", lang); const mood = customHeat(ctx); return mood ? t + (lang === "en" ? "; " : " ") + mood : t; }
+  function wardOf(shot) { return (shot && shot.ward) || "full"; }
+  function clipHasWard(shots) { return (shots || []).some((s) => wardOf(s) !== "full"); }
+
+  /* Split user wardrobe into hair (left as-is) and garments. Do not strip or relocate ผม... / hair text. */
+  function splitWardrobe(w) {
+    const src = clean(w);
+    if (!src) return { hair: "", garments: "" };
+    const hairRe = /ผม\S+|(?:long|short|black|brown|dark)\s+hair\b|\bhairstyle\b/gi;
+    const hair = [];
+    const garments = src.replace(hairRe, (m) => { const t = m.trim(); if (t) hair.push(t); return " "; }).replace(/\s+/g, " ").trim();
+    return { hair: hair.join(" "), garments };
+  }
+  function garmentItems(g) {
+    if (!g) return [];
+    const parts = g.split(/[,;\/]+/).map((x) => x.trim()).filter(Boolean);
+    const thRe = /เสื้อ(?:เชิ้ต|คลุม|ไหมพรม|ยืด|โค้ต|โค้ท)?[^\s,;]*|แจ็กเก็ต[^\s,;]*|กระโปรง[^\s,;]*|กางเกง[^\s,;]*|เนคไท[^\s,;]*|ผ้าพันคอ[^\s,;]*|หมวก[^\s,;]*|เดรส[^\s,;]*/g;
+    const out = [];
+    parts.forEach((part) => {
+      if (/เสื้อ|แจ็กเก็ต|กระโปรง|กางเกง|เนคไท|ผ้าพันคอ|หมวก|เดรส/.test(part)) {
+        const tok = part.match(thRe);
+        if (tok && tok.length) out.push(...tok);
+        else out.push(part);
+      } else out.push(part);
+    });
+    return out.length ? out : [g];
+  }
+  function isTopItem(item) {
+    return /เสื้อ|แจ็กเก็ต|shirt|blouse|jacket|coat|sweater|cardigan|hoodie/i.test(item) && !/กระโปรง|กางเกง|skirt|pants|trousers/i.test(item);
+  }
+  function wardrobeOf(c, shot, lang) {
+    const en = lang === "en";
+    const state = wardOf(shot);
+    const w = clean(c && c.wardrobe);
+    const name = (c && c.name) || "";
+    if (state === "full") {
+      if (!w) return "";
+      const { hair, garments } = splitWardrobe(w);
+      if (!hair) return en ? "wearing " + w : "สวม" + w;
+      if (!garments) return hair;
+      return en ? hair + ", wearing " + garments : hair + " สวม" + garments;
+    }
+    const { hair, garments } = splitWardrobe(w);
+    const items = garmentItems(garments);
+    const tops = items.filter(isTopItem);
+    const restItems = items.filter((x) => !isTopItem(x));
+    const top = tops.join(en ? " and " : " ") || (en ? "shirt" : "เสื้อ");
+    const rest = restItems.join(en ? " and " : " ");
+    let body = "";
+    if (state === "loosened") {
+      body = en
+        ? `${name ? name + "'s " : ""}${top} is unbuttoned, the collar or tie loosened${rest ? ", still wearing " + rest : ""}`
+        : `${top}${name ? "ของ" + name : ""}ปลดกระดุม คอหรือเนคไทหลวม${rest ? " ยังสวม" + rest : ""}`;
+    } else if (state === "slipping") {
+      body = en
+        ? `${name ? name + "'s " : ""}${top} has slipped off both shoulders and hangs at the elbows${rest ? ", still wearing " + rest : ""}`
+        : `${top}${name ? "ของ" + name : ""}เลื่อนหลุดลงจากไหล่ทั้งสองข้างค้างที่ข้อศอก${rest ? " ยังสวม" + rest : ""}`;
+    } else if (state === "covered") {
+      body = en
+        ? `${name ? name + " is " : "Character is "}not wearing the ${top}; a white sheet or blanket covers to the waist or chest; no chest or lower body is visible${rest ? "; " + rest + " stays under the covering" : ""}`
+        : `ไม่สวม${top}${name ? "ของ" + name : ""} มีผ้าปูขาวหรือผ้าห่มคลุมถึงเอวหรืออก ไม่เห็นหน้าอกหรือส่วนล่าง${rest ? " " + rest + "ถูกผ้าคลุมไว้" : ""}`;
+    } else {
+      body = w ? (en ? "wearing " + w : "สวม" + w) : "";
+    }
+    if (hair) body = (en ? hair + ", " + body : hair + " " + body);
+    return body;
+  }
+  function wardrobeShort(c, shot, lang) {
+    const en = lang === "en";
+    const state = wardOf(shot);
+    const w = clean(c && c.wardrobe);
+    if (state === "full") return w ? (en ? "wearing " + w : "สวม" + w) : "";
+    const { hair, garments } = splitWardrobe(w);
+    let body = "";
+    if (state === "loosened") body = en ? "shirt unbuttoned, collar or tie loosened" : "เสื้อปลดกระดุม คอหรือเนคไทหลวม";
+    else if (state === "slipping") body = en ? "shirt slipped off the shoulders, hanging at the elbows" : "เสื้อเลื่อนหลุดค้างที่ข้อศอก";
+    else if (state === "covered") body = en ? "no shirt, sheet covers to the waist or chest, no chest or lower body visible" : "ไม่สวมเสื้อ มีผ้าคลุมถึงเอวหรืออก ไม่เห็นหน้าอกหรือส่วนล่าง";
+    else body = w ? (en ? "wearing " + w : "สวม" + w) : "";
+    if (hair) body = en ? hair + ", " + body : hair + " " + body;
+    return body;
+  }
+  function isSheet(c) { return !!(c && c.sheet); }
+  function charRefLine(c, n, en) {
+    if (isSheet(c)) {
+      return en
+        ? `Image ${n} is a multi-angle character sheet of ${c.name} alone; use it to lock face, hair and body; generate a single person in the frame; do not duplicate them`
+        : `Image ${n} เป็นชีตตัวละครของ${c.name}คนเดียว หลายมุม ใช้ล็อกใบหน้า ผม และรูปร่าง สร้างเป็นคนเดียวในภาพ ห้ามทำซ้ำหลายตัว`;
+    }
+    return en ? `Image ${n} locks ${c.name}'s face, hair and body` : `Image ${n} ล็อกใบหน้า ผม และรูปร่างของ${c.name}`;
+  }
+  function sheetNote(c, en) {
+    if (!isSheet(c)) return "";
+    return en
+      ? `The reference image of ${c.name} is a multi-angle character sheet of ${c.name} alone; use it to lock face, hair and body; generate a single person in the frame; do not duplicate them.`
+      : `รูปอ้างอิงของ${c.name}เป็นชีตตัวละครของ${c.name}คนเดียว หลายมุม ใช้ล็อกใบหน้า ผม และรูปร่าง สร้างเป็นคนเดียวในภาพ ห้ามทำซ้ำหลายตัว`;
+  }
+  function keepLine(shot, en) {
+
+
+    if (wardOf(shot) === "full") {
+      return en ? "Keep faces, wardrobe and location consistent with the references. No extra people, no subtitles, no watermark."
+                : "คงใบหน้า ชุด และสถานที่ให้ตรงกับภาพอ้างอิง ไม่มีคนเพิ่ม ไม่มีซับไตเติล ไม่มีลายน้ำ";
+    }
+    return en ? "Keep faces and location consistent with the references. Clothing should match the state described in this shot. No extra people, no subtitles, no watermark."
+              : "คงใบหน้าและสถานที่ ชุดตามสภาพที่ระบุในช็อตนี้ ไม่มีคนเพิ่ม ไม่มีซับไตเติล ไม่มีลายน้ำ";
+  }
+
 
   /* reference list for one Seedream request: characters in shot, then location; refOff removes items */
   function seedreamRefs(shot, ctx) {
@@ -87,7 +193,7 @@
     if (refs.length) {
       const lines = refs.map((r, i) => {
         const n = i + 1;
-        if (r.type === "char") return en ? `Image ${n} locks ${r.item.name}'s face, hair and body` : `Image ${n} ล็อกใบหน้า ผม และรูปร่างของ${r.item.name}`;
+        if (r.type === "char") return charRefLine(r.item, n, en);
         return en ? `Image ${n} locks the location and its lighting direction` : `Image ${n} ล็อกสถานที่และทิศทางแสง`;
       });
       parts.push(en ? lines.join("; ") + ". Use each image only for its assigned role." : lines.join(" ") + " ใช้แต่ละภาพตามหน้าที่ที่กำหนดเท่านั้น");
@@ -96,7 +202,8 @@
       const c = ctx.charById[id]; if (!c) return "";
       const bits = [c.name];
       if (!refChar.has(id) && clean(c.identity)) bits.push(clean(c.identity));
-      if (clean(c.wardrobe)) bits.push(en ? "wearing " + clean(c.wardrobe) : "สวม" + clean(c.wardrobe));
+      const wr = wardrobeOf(c, shot, lang);
+      if (wr) bits.push(wr);
       const pos = (shot.chars.length > 1) ? (en ? D.POSITIONS[posOf(ctx, id)][1] : "อยู่" + D.POSITIONS[posOf(ctx, id)][0]) : "";
       if (pos) bits.push(pos);
       return bits.join(en ? ", " : " ");
@@ -109,8 +216,7 @@
     parts.push(en ? `${L(D.LENSES, shot.lens, lang)}. Lighting: ${lightOf(shot, lang, ctx)}.` : `${L(D.LENSES, shot.lens, lang)} แสง: ${lightOf(shot, lang, ctx)}`);
     if (clean(ctx.style)) parts.push(en ? `Style: ${clean(ctx.style)}.` : `สไตล์: ${clean(ctx.style)}`);
     if (clean(shot.text)) parts.push(en ? `The visible text reads "${clean(shot.text)}".` : `ข้อความในภาพเขียนว่า "${clean(shot.text)}"`);
-    parts.push(en ? "Keep faces, wardrobe and location consistent with the references. No extra people, no subtitles, no watermark."
-                  : "คงใบหน้า ชุด และสถานที่ให้ตรงกับภาพอ้างอิง ไม่มีคนเพิ่ม ไม่มีซับไตเติล ไม่มีลายน้ำ");
+    parts.push(keepLine(shot, en));
     return { text: parts.join(en ? " " : "\n"), refs };
   }
 
@@ -124,17 +230,22 @@
       : "";
     const move = L(D.MOVES, shot.move, lang), size = L(D.SIZES, shot.size, lang);
     const dur = +shot.dur || 3;
+    const clothes = (shot.chars || []).map((id) => { const c = ctx.charById[id]; if (!c) return ""; const wr = wardrobeOf(c, shot, lang); return wr ? (en ? c.name + ": " + wr : c.name + " " + wr) : ""; }).filter(Boolean).join(en ? "; " : " / ");
     if (en) return [
       `Use this still as the first frame. ${dur} seconds, one continuous shot.`,
-      `Locked: ${nm.length ? joinNames(nm, "en") + "'s faces, hair and wardrobe, " : ""}${posTxt ? posTxt + ", " : ""}${settingText(ctx, true, true) || "the location"} and the lighting.`,
+      `Locked: ${nm.length ? joinNames(nm, "en") + "'s faces and hair, " : ""}${posTxt ? posTxt + ", " : ""}${settingText(ctx, true, true) || "the location"} and the lighting.${wardOf(shot) === "full" ? " Keep wardrobe as locked." : " Clothing should match the state described in this shot."}`,
+      ...((shot.chars || []).map((id) => ctx.charById[id]).filter(Boolean).map((c) => sheetNote(c, true)).filter(Boolean)),
       `Moves: ${act}.`,
+      ...(clothes ? [`Clothing: ${clothes}.`] : []),
       `Camera: ${move}, ${size}.`,
       `First second holds the frame, the middle performs the action, the last second holds the final pose. No cut, no new people.`
     ].join("\n");
     return [
       `ใช้ภาพนิ่งนี้เป็นเฟรมแรก ยาว ${dur} วินาที ช็อตเดียวต่อเนื่อง`,
-      `ล็อก: ${nm.length ? "ใบหน้า ผม ชุดของ" + joinNames(nm, "th") + " " : ""}${posTxt ? "ตำแหน่ง " + posTxt + " " : ""}${settingText(ctx, false, true) || "สถานที่"} และแสง`,
+      `ล็อก: ${nm.length ? "ใบหน้า ผม ของ" + joinNames(nm, "th") + " " : ""}${posTxt ? "ตำแหน่ง " + posTxt + " " : ""}${settingText(ctx, false, true) || "สถานที่"} และแสง${wardOf(shot) === "full" ? " ชุดตามที่ล็อก" : " ชุดตามสภาพที่ระบุในช็อตนี้"}`,
+      ...((shot.chars || []).map((id) => ctx.charById[id]).filter(Boolean).map((c) => sheetNote(c, false)).filter(Boolean)),
       `ขยับ: ${act}`,
+      ...(clothes ? [`ชุด: ${clothes}`] : []),
       `กล้อง: ${move} ${size}`,
       `วินาทีแรกคงเฟรม กลางคลิปทำแอ็กชัน วินาทีสุดท้ายคงท่านิ่ง ห้ามตัดฉาก ห้ามมีคนใหม่`
     ].join("\n");
@@ -213,9 +324,8 @@
     if (clean(shot.endState)) return clean(shot.endState);
     const pos = present.map((id) => { const c = ctx.charById[id]; if (!c) return "";
       return en ? `${c.name} ${D.POSITIONS[posOf(ctx, id)][1]}` : `${c.name}อยู่${D.POSITIONS[posOf(ctx, id)][0]}`; }).filter(Boolean);
-    const act = actionOf(shot, lang, ctx);
-    return en ? `${pos.length ? pos.join("; ") + ". " : ""}The action "${act}" is complete and held still; props stay where they are.`
-              : `${pos.length ? pos.join(" ") + " " : ""}แอ็กชัน "${act}" ทำเสร็จแล้วและคงท่านิ่ง พร็อพอยู่ตำแหน่งเดิม`;
+    return en ? `${pos.length ? pos.join("; ") + ". " : ""}The shot's action is complete and held still; props stay where they are.`
+              : `${pos.length ? pos.join(" ") + " " : ""}แอ็กชันของช็อตนี้ทำเสร็จแล้วและคงท่านิ่ง พร็อพอยู่ตำแหน่งเดิม`;
   }
 
   function h3(clipShots, ctx, lang, opts) {
@@ -233,9 +343,10 @@
     const out = [];
     // OUTPUT SPEC
     out.push(en ? "[OUTPUT SPECIFICATION]" : "[ข้อกำหนดผลลัพธ์]");
+    const wardClip = clipHasWard(clipShots);
     out.push(en
-      ? `Create a ${plan.duration}-second, ${ctx.aspect} short-film video using ${N} storyboard reference images in their exact input order as consecutive shot references. Follow the timeline without skipping shots or changing locked characters, wardrobe, positions, or key props.`
-      : `สร้างวิดีโอหนังสั้นยาว ${plan.duration} วินาที อัตราส่วน ${ctx.aspect} ใช้ภาพอ้างอิงสตอรี่บอร์ด ${N} ภาพ ตามลำดับที่ใส่มาเป็นช็อตต่อเนื่อง ห้ามข้ามช็อต ห้ามเปลี่ยนตัวละคร ชุด ตำแหน่งที่ล็อก และพร็อพสำคัญ`);
+      ? `Create a ${plan.duration}-second, ${ctx.aspect} short-film video using ${N} storyboard reference images in their exact input order as consecutive shot references. Follow the timeline without skipping shots or changing locked characters, positions, or key props.${wardClip ? " Clothing follows each shot's listed wardrobe state; do not invent a different garment or an open-back shirt." : " Do not change locked wardrobe."}`
+      : `สร้างวิดีโอหนังสั้นยาว ${plan.duration} วินาที อัตราส่วน ${ctx.aspect} ใช้ภาพอ้างอิงสตอรี่บอร์ด ${N} ภาพ ตามลำดับที่ใส่มาเป็นช็อตต่อเนื่อง ห้ามข้ามช็อต ห้ามเปลี่ยนตัวละคร ตำแหน่งที่ล็อก และพร็อพสำคัญ${wardClip ? " ชุดให้ตามสภาพที่ระบุในแต่ละช็อต ห้ามคิดชุดใหม่หรือเสื้อเปิดหลัง" : " ห้ามเปลี่ยนชุดที่ล็อก"}`);
     out.push("");
     // OVERALL LOOK
     out.push(en ? "[OVERALL LOOK]" : "[ภาพรวมโทนภาพ]");
@@ -250,13 +361,21 @@
     allChars.forEach((id, i) => {
       const c = ctx.charById[id];
       const pos = D.POSITIONS[posOf(ctx, id)][en ? 1 : 0];
-      const desc = [clean(c.identity), clean(c.wardrobe) ? (en ? "wearing " : "ชุด ") + clean(c.wardrobe) : ""].filter(Boolean).join(en ? "; " : " ");
-      out.push(en ? `Character ${i + 1} ${c.name}: ${desc || "as in the reference images"}; always ${pos}.`
-                  : `ตัวละคร ${i + 1} ${c.name}: ${desc || "ตามภาพอ้างอิง"} อยู่${pos}เสมอ`);
+      const wrLock = clean(c.wardrobe);
+      const desc = wardClip
+        ? [clean(c.identity), wrLock ? (en ? "locked garments: " : "ชุดที่ล็อก: ") + wrLock : ""].filter(Boolean).join(en ? "; " : " ")
+        : [clean(c.identity), wrLock ? (en ? "wearing " : "ชุด ") + wrLock : ""].filter(Boolean).join(en ? "; " : " ");
+      const sheet = sheetNote(c, en);
+      out.push(en ? `Character ${i + 1} ${c.name}: ${desc || "as in the reference images"}; always ${pos}.${wardClip ? " Clothing state is listed per shot; do not invent a new outfit." : ""}${sheet ? " " + sheet : ""}`
+                  : `ตัวละคร ${i + 1} ${c.name}: ${desc || "ตามภาพอ้างอิง"} อยู่${pos}เสมอ${wardClip ? " สภาพชุดตามที่ระบุในแต่ละช็อต ห้ามคิดชุดใหม่" : ""}${sheet ? " " + sheet : ""}`);
     });
     if (!allChars.length) out.push(en ? "No characters appear in this clip." : "ไม่มีตัวละครในคลิปนี้");
-    out.push(en ? "Preserve faces, hair, wardrobe, positions, screen direction, proportions and scene layout throughout. Keep the camera on the same side of the action line."
-                : "รักษาใบหน้า ผม ชุด ตำแหน่ง ทิศทางหน้าจอ สัดส่วน และผังฉากตลอดทั้งคลิป กล้องอยู่ฝั่งเดียวของเส้น 180 องศาเสมอ");
+    out.push(en ? (wardClip
+      ? "Preserve faces, hair, positions, screen direction, proportions and scene layout throughout. Clothing follows each shot's wardrobe state. Keep the camera on the same side of the action line."
+      : "Preserve faces, hair, wardrobe, positions, screen direction, proportions and scene layout throughout. Keep the camera on the same side of the action line.")
+                : (wardClip
+      ? "รักษาใบหน้า ผม ตำแหน่ง ทิศทางหน้าจอ สัดส่วน และผังฉากตลอดทั้งคลิป ชุดให้ตามสภาพที่ระบุในแต่ละช็อต กล้องอยู่ฝั่งเดียวของเส้น 180 องศาเสมอ"
+      : "รักษาใบหน้า ผม ชุด ตำแหน่ง ทิศทางหน้าจอ สัดส่วน และผังฉากตลอดทั้งคลิป กล้องอยู่ฝั่งเดียวของเส้น 180 องศาเสมอ"));
     out.push("");
     // PROP STATE
     out.push(en ? "[PROP STATE CONTINUITY]" : "[ความต่อเนื่องสถานะพร็อพ]");
@@ -280,6 +399,10 @@
       out.push(en ? `Shot ${i + 1} | ${fmt(p.from)}-${fmt(p.to)} | Duration ${(p.units / 2).toFixed(1)}s | Reference image ${i + 1}`
                   : `ช็อต ${i + 1} | ${fmt(p.from)}-${fmt(p.to)} | ยาว ${(p.units / 2).toFixed(1)} วินาที | ภาพอ้างอิง ${i + 1}`);
       out.push(en ? `Shot and camera: ${camera}${focusName ? ", focus on " + focusName : ""}. Lighting: ${lightOf(s, lang, ctx)}.` : `มุมกล้อง: ${camera}${focusName ? " โฟกัสที่" + focusName : ""} แสง: ${lightOf(s, lang, ctx)}`);
+      if (wardClip || wardOf(s) !== "full") {
+        const wline = present.map((id) => { const c = ctx.charById[id]; const wr = wardrobeShort(c, s, lang); return wr ? (en ? c.name + ": " + wr : c.name + " " + wr) : ""; }).filter(Boolean).join(en ? "; " : " / ");
+        if (wline) out.push(en ? `Clothing: ${wline}.` : `ชุด: ${wline}`);
+      }
       const init = i === 0
         ? (en ? `${present.length ? present.map((id) => ctx.charById[id].name + " " + D.POSITIONS[posOf(ctx, id)][1]).join("; ") + "; " : ""}the shot's action has not started yet.`
               : `${present.length ? present.map((id) => ctx.charById[id].name + "อยู่" + D.POSITIONS[posOf(ctx, id)][0]).join(" ") + " " : ""}ยังไม่เริ่มแอ็กชันของช็อตนี้`)
@@ -300,16 +423,28 @@
     });
     // ACTION ORDER
     out.push(en ? "[STRICT ACTION ORDER]" : "[ลำดับแอ็กชันที่ห้ามสลับ]");
-    out.push(clipShots.map((s) => actionOf(s, lang, ctx)).join(" -> "));
-    out.push(en ? "Do not merge, reorder, or omit steps. Each shot completes one clear action." : "ห้ามรวม เรียงใหม่ หรือข้ามขั้นตอน แต่ละช็อตทำแอ็กชันหลักแค่หนึ่งอย่าง");
+    const orderLine = clipShots.map((s) => actionOf(s, lang, ctx)).join(" -> ");
+    const orderNote = en ? "Do not merge, reorder, or omit steps. Each shot completes one clear action." : "ห้ามรวม เรียงใหม่ หรือข้ามขั้นตอน แต่ละช็อตทำแอ็กชันหลักแค่หนึ่งอย่าง";
+    const negBudget = 360;
+    if (out.join("\n").length + orderLine.length + orderNote.length + negBudget > H3_LIMIT) {
+      out.push(en ? "Follow each shot's core action in the timeline, in shot order. Do not merge, reorder, or omit shots."
+                  : "ทำแอ็กชันหลักของแต่ละช็อตตามลำดับในไทม์ไลน์ ห้ามรวม เรียงใหม่ หรือข้ามช็อต");
+    } else {
+      out.push(orderLine);
+      out.push(orderNote);
+    }
     out.push("");
     // NEGATIVE
     out.push(en ? "[NEGATIVE CONSTRAINTS]" : "[ข้อห้าม]");
     const abs = absent.map((id) => ctx.charById[id].name);
     out.push(en ? `No subtitles, watermarks, on-screen text, extra people, or extra props.${abs.length ? " " + joinNames(abs, "en") + " does not appear in this clip." : ""}`
                 : `ไม่มีซับไตเติล ลายน้ำ ตัวอักษรบนภาพ คนนอก หรือพร็อพเกินจากที่ล็อกไว้${abs.length ? " ไม่มี" + joinNames(abs, "th") + "ในคลิปนี้" : ""}`);
-    out.push(en ? "Avoid identity drift, wardrobe changes, position swaps, flicker, malformed fingers, extra limbs, prop teleportation, and abrupt cuts."
-                : "หลีกเลี่ยงใบหน้าเพี้ยน ชุดเปลี่ยน ตำแหน่งสลับข้าง ภาพกระพริบ นิ้วผิดรูป แขนขาเกิน พร็อพวาร์ป และการตัดภาพกะทันหัน");
+    out.push(en ? (wardClip
+      ? "Avoid identity drift, inventing new garments or an open-back shirt, position swaps, flicker, malformed fingers, extra limbs, prop teleportation, and abrupt cuts."
+      : "Avoid identity drift, wardrobe changes, position swaps, flicker, malformed fingers, extra limbs, prop teleportation, and abrupt cuts.")
+                : (wardClip
+      ? "หลีกเลี่ยงใบหน้าเพี้ยน การคิดชุดใหม่หรือเสื้อเปิดหลัง ตำแหน่งสลับข้าง ภาพกระพริบ นิ้วผิดรูป แขนขาเกิน พร็อพวาร์ป และการตัดภาพกะทันหัน"
+      : "หลีกเลี่ยงใบหน้าเพี้ยน ชุดเปลี่ยน ตำแหน่งสลับข้าง ภาพกระพริบ นิ้วผิดรูป แขนขาเกิน พร็อพวาร์ป และการตัดภาพกะทันหัน"));
     const text = out.join("\n");
     return { text, plan, length: text.length, over: text.length > H3_LIMIT };
   }
@@ -336,6 +471,6 @@
     return W;
   }
 
-  const API = { seedream, seedreamRefs, refCandidates, grok, groupClips, allocate, fmt, h3, warnings, H3_LIMIT, MAX_CLIP, MAX_REFS };
+  const API = { seedream, seedreamRefs, refCandidates, grok, groupClips, allocate, fmt, h3, warnings, wardrobeOf, wardOf, H3_LIMIT, MAX_CLIP, MAX_REFS };
   (typeof window !== "undefined" ? window : globalThis).GMPrompts = API;
 })();

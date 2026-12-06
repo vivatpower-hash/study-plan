@@ -79,7 +79,7 @@
     return base.build(opts).map((x) => ({
       id: uid(), size: x.s, angle: x.a, lens: String(x.l), move: x.m, light: x.light || defLight, dur: x.d,
       chars: String(x.c || "").split("").map((r) => roles[r]).filter((id, i, a) => id && a.indexOf(id) === i),
-      action: fill(x.th), actionEn: fill(x.en), purpose: fill(x.p), beat: x.beat || "", text: "", endState: "", refOff: []
+      action: fill(x.th), actionEn: fill(x.en), purpose: fill(x.p), beat: x.beat || "", text: "", endState: "", refOff: [], ward: x.ward || "full"
     }));
   }
   function sceneChars(s) {
@@ -159,6 +159,7 @@
   const SHORT = { "มีเดียมโคลสอัพ": "มีเดียมโคลส", "เอ็กซ์ตรีมโคลสอัพ": "โคลสสุด ECU", "โอทีเอส ข้ามไหล่": "ข้ามไหล่ OTS", "มุมมองตัวละคร POV": "มุมมอง POV",
     "มุมสูงเล็กน้อย": "สูงนิดหน่อย", "มุมกดจากด้านบน": "กดจากบน", "เลนส์ 24 มม. มุมกว้าง": "24 มม. กว้าง", "เลนส์ 85 มม. ชัดตื้น": "85 มม. ชัดตื้น", "เลนส์มาโคร 100 มม.": "มาโคร 100",
     "ดันกล้องเข้าช้า": "ดันเข้าช้า", "ถอยกล้องออกช้า": "ถอยออกช้า", "แทร็กด้านข้าง": "แทร็กข้าง", "ถือกล้องสั่นเล็กน้อย": "ถือกล้อง",
+    "ผ้าคลุม ไม่สวมเสื้อ": "ผ้าคลุม", "เลื่อนจากไหล่": "เลื่อนจากไหล่",
     "แสงหลักตามสไตล์ไบเบิล": "แสงหลัก", "แสงหน้าต่างนุ่มด้านข้าง": "แสงหน้าต่าง", "แสงนุ่มกระจายทั่ว": "แสงนุ่ม", "กลางคืน ไฟถนนสีอุ่น": "กลางคืน", "แสงน้อย คอนทราสต์สูง เงาเข้ม": "แสงน้อย เงาเข้ม", "แสงย้อนเป็นขอบ": "แสงย้อน", "แสงเช้าเย็นสบาย": "แสงเช้า" };
   const sel = (map, cur, k, id, f) => `<select class="inp" data-k="${k}" data-id="${id}" data-f="${f}">${Object.entries(map).map(([v, [th]]) => `<option value="${esc(v)}"${String(v) === String(cur) ? " selected" : ""}>${esc(SHORT[th] || th)}</option>`).join("")}</select>`;
   const segLang = () => `<div class="seg" aria-label="ภาษาพรอมต์"><button data-act="lang" data-v="th" class="${state.lang === "th" ? "on" : ""}">พรอมต์ TH</button><button data-act="lang" data-v="en" class="${state.lang === "en" ? "on" : ""}">EN</button></div>`;
@@ -236,7 +237,8 @@
       <div>${photoBox(c, "char")}${c.photoKey ? `<button class="btn small" style="margin-top:6px;width:100%" data-act="rmPhoto" data-k="char" data-id="${c.id}">เอารูปออก</button>` : ""}</div>
       <div><div class="hd"><input class="inp grow" data-k="char" data-id="${c.id}" data-f="name" value="${esc(c.name)}" aria-label="ชื่อ"><button class="btn small danger" data-act="delItem" data-k="char" data-id="${c.id}">ลบ</button></div>
       <label class="fld">ล็อกหน้าตา (ใช้คำเดิมทุกพรอมต์)</label><textarea class="inp" rows="2" data-k="char" data-id="${c.id}" data-f="identity">${esc(c.identity)}</textarea>
-      <label class="fld">ล็อกชุด</label><textarea class="inp" rows="2" data-k="char" data-id="${c.id}" data-f="wardrobe">${esc(c.wardrobe)}</textarea></div></article>`).join("");
+      <label class="fld">ล็อกชุด</label><textarea class="inp" rows="2" data-k="char" data-id="${c.id}" data-f="wardrobe">${esc(c.wardrobe)}</textarea>
+      <label class="check" style="margin-top:8px"><input type="checkbox" data-k="char" data-id="${c.id}" data-f="sheet"${c.sheet ? " checked" : ""}>รูปนี้เป็นชีตหลายมุม (คนเดียวกัน)</label></div></article>`).join("");
     const locs = p.locations.map((l) => `<article class="card libcard loc">
       <div>${photoBox(l, "loc", true)}${l.photoKey ? `<button class="btn small" style="margin-top:6px;width:100%" data-act="rmPhoto" data-k="loc" data-id="${l.id}">เอารูปออก</button>` : ""}</div>
       <div><div class="hd"><input class="inp grow" data-k="loc" data-id="${l.id}" data-f="name" value="${esc(l.name)}"><button class="btn small danger" data-act="delItem" data-k="loc" data-id="${l.id}">ลบ</button></div>
@@ -333,6 +335,7 @@
           <div><label class="fld">เลนส์</label>${sel(D.LENSES, sh.lens, "shot", sh.id, "lens")}</div>
           <div><label class="fld">กล้องเคลื่อน</label>${sel(D.MOVES, sh.move, "shot", sh.id, "move")}</div>
           <div><label class="fld">แสง</label>${sel(D.LIGHTS, sh.light, "shot", sh.id, "light")}</div>
+          <div><label class="fld">สภาพชุด</label>${sel(D.WARDS, sh.ward || "full", "shot", sh.id, "ward")}</div>
         </div>
         <details><summary>ตัวละคร · รูปอ้างอิง · ข้อความในภาพ · สถานะจบ</summary>
           <label class="fld">ตัวละครในช็อต (คนแรก = โฟกัส)</label><div class="chips">${p.characters.map((c) => `<label class="check"><input type="checkbox" data-act-change="shotChar" data-id="${sh.id}" data-v="${c.id}"${sh.chars.includes(c.id) ? " checked" : ""}>${esc(c.name)}</label>`).join("")}</div>
@@ -515,7 +518,7 @@
     import() { $("#importInput").click(); },
     addItem(_, __, el) {
       const p = proj(), k = el.dataset.k;
-      if (k === "char") p.characters.push({ id: uid(), name: "ตัวละครใหม่", identity: "", wardrobe: "", photoKey: "" });
+      if (k === "char") p.characters.push({ id: uid(), name: "ตัวละครใหม่", identity: "", wardrobe: "", photoKey: "", sheet: false });
       if (k === "loc") p.locations.push({ id: uid(), name: "สถานที่ใหม่", text: "", photoKey: "" });
       if (k === "prop") p.props.push({ id: uid(), name: "พร็อพใหม่", text: "" });
       save(); render(true);
@@ -540,12 +543,12 @@
     },
     blankBoard() {
       const s = scene(); const r = s.roles || {};
-      s.shots = [{ id: uid(), size: "est", angle: "eye", lens: "35", move: "static", light: "key", dur: 4, chars: [r.A, r.B].filter(Boolean), action: "เปิดฉาก", actionEn: "opening shot", purpose: "เปิดโลก", beat: "", text: "", endState: "", refOff: [] }];
+      s.shots = [{ id: uid(), size: "est", angle: "eye", lens: "35", move: "static", light: "key", dur: 4, chars: [r.A, r.B].filter(Boolean), action: "เปิดฉาก", actionEn: "opening shot", purpose: "เปิดโลก", beat: "", text: "", endState: "", refOff: [], ward: "full" }];
       state.tab = "board"; save(); render();
     },
     addShot() {
       const s = scene(); const last = s.shots[s.shots.length - 1];
-      s.shots.push({ id: uid(), size: last && last.size === "cu" ? "ms" : "cu", angle: "eye", lens: "50", move: "static", light: "key", dur: 3, chars: last ? last.chars.slice(0, 1) : [], action: "", actionEn: "", purpose: "", beat: "", text: "", endState: "", refOff: [] });
+      s.shots.push({ id: uid(), size: last && last.size === "cu" ? "ms" : "cu", angle: "eye", lens: "50", move: "static", light: "key", dur: 3, chars: last ? last.chars.slice(0, 1) : [], action: "", actionEn: "", purpose: "", beat: "", text: "", endState: "", refOff: [], ward: last && last.ward ? last.ward : "full" });
       save(); render(true); setTimeout(() => main.scrollTo({ top: main.scrollHeight, behavior: "smooth" }), 50);
     },
     mv(v, id) { const s = scene(); const i = s.shots.findIndex((x) => x.id === id), j = i + (+v); if (j < 0 || j >= s.shots.length) return; [s.shots[i], s.shots[j]] = [s.shots[j], s.shots[i]]; save(); render(true); },
@@ -555,7 +558,7 @@
       const n = await askText("ชื่อแม่แบบ", s.beat || "แม่แบบของฉัน"); if (!n) return;
       const inv = {}; Object.entries(s.roles || {}).forEach(([r, id]) => { if (id) inv[id] = r; });
       const nameTo = (txt) => { let t = String(txt || ""); Object.entries(inv).forEach(([id, r]) => { const c = p.characters.find((x) => x.id === id); if (c && c.name) t = t.split(c.name).join("{" + r + "}"); }); return t; };
-      const shots = s.shots.map((x) => ({ s: x.size, a: x.angle, l: x.lens, m: x.move, light: x.light, d: x.dur, c: x.chars.map((id) => inv[id] || "").join(""), th: nameTo(x.action), en: nameTo(x.actionEn), p: nameTo(x.purpose), beat: x.beat }));
+      const shots = s.shots.map((x) => ({ s: x.size, a: x.angle, l: x.lens, m: x.move, light: x.light, d: x.dur, c: x.chars.map((id) => inv[id] || "").join(""), th: nameTo(x.action), en: nameTo(x.actionEn), p: nameTo(x.purpose), beat: x.beat, ward: x.ward || "full" }));
       state.customTemplates.push({ id: "ct-" + uid(), name: n, shots }); save(); toast("บันทึกแม่แบบแล้ว ใช้ได้ในหน้าสร้างฉาก");
     },
     clip(v) { ui.clip = +v; render(true); },
@@ -588,7 +591,7 @@
   function onField(el, isChange) {
     const { k, id, f } = el.dataset; if (!k || !f) return;
     const obj = target(k, id); if (!obj) return;
-    let v = el.value;
+    let v = el.type === "checkbox" ? el.checked : el.value;
     if (el.type === "number") { v = parseFloat(v); if (!isFinite(v)) return; if (k === "shot") v = Math.max(0.5, Math.min(15, Math.round(v * 2) / 2)); }
     obj[f] = v; save();
     if (k === "shot") { if (isChange && el.tagName === "SELECT") render(true); else refreshShots(); if (f === "dur" && isChange) render(true); }

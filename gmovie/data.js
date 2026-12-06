@@ -60,6 +60,12 @@
     right:  ["ฝั่งขวาของเฟรม", "on the right of frame"],
     center: ["กลางเฟรม ด้านหลัง", "center of frame, in the background"]
   };
+  const WARDS = {
+    full:      ["ชุดครบ", "full locked outfit"],
+    loosened:  ["ปลดกระดุม", "shirt unbuttoned, collar or tie loosened"],
+    slipping:  ["เลื่อนจากไหล่", "shirt slipped off the shoulders, hanging at the elbows"],
+    covered:   ["ผ้าคลุม ไม่สวมเสื้อ", "no shirt, a sheet or blanket covers to the waist or chest"]
+  };
 
   // S(size, angle, lens, move, dur, roles, th, en, purpose, extra)
   function S(s, a, l, m, d, c, th, en, p, x) {
@@ -163,45 +169,45 @@
         const r = o.heat === "r";
         const out = r ? [
           S("est","eye","35","pushin",4,"AB",
-            "ไวด์"+pl.room+" แสงอุ่นต่ำ {A}กับ{B}ยืนหันหน้าเข้าหากันกลางห้อง {A}ซ้าย {B}ขวา ห่างกันครึ่งก้าว สบตากัน เห็นใบหน้าทั้งคู่ แสงขอบที่ไหล่ ลำตัวถูกผ้าและเงาบังไว้ กล้องดันเข้าช้า",
-            "wide of "+pl.roomEn+"; {A} and {B} stand facing each other in the middle of the room, {A} on the left, {B} on the right, half a step apart, holding eye contact, both faces visible to camera, rim light on their shoulders; bodies kept under cloth and shadow; slow push-in",
-            "เปิดโลก บรรยากาศแสงอุ่น",{light:"golden"}),
+            "ไวด์"+pl.room+" แสงอุ่นต่ำ {A}กับ{B}ยืนหันหน้าเข้าหากันกลางห้อง {A}ซ้าย {B}ขวา ห่างกันครึ่งก้าว สบตากัน เห็นใบหน้าทั้งคู่ แสงขอบที่ไหล่ ชุดยังครบ กล้องดันเข้าช้า",
+            "wide of "+pl.roomEn+"; {A} and {B} stand facing each other in the middle of the room, {A} on the left, {B} on the right, half a step apart, holding eye contact, both faces visible to camera, rim light on their shoulders, still in full outfit; slow push-in",
+            "เปิดโลก บรรยากาศแสงอุ่น",{light:"golden",ward:"full"}),
           S("two","eye","50","pushin",3,"AB",
-            "ทูช็อต {A}ซ้าย {B}ขวา หันหน้าเข้าหากันชิดกัน เห็นใบหน้าทั้งคู่ เสื้อเลื่อนหลุดจากหัวไหล่ข้างหนึ่ง ไหปลาร้าวาวในแสงอุ่น ชัดตื้น",
-            "a tight two-shot, {A} on the left and {B} on the right, facing each other close, both faces visible to camera; a shirt slips off one shoulder, collarbone gleaming in warm light, shallow focus",
-            "ทูช็อตระยะชิด",{light:"golden"}),
+            "ทูช็อต {A}ซ้าย {B}ขวา หันหน้าเข้าหากันชิดกัน เห็นใบหน้าทั้งคู่ เสื้อปลดกระดุม คอหรือเนคไทหลวม แสงอุ่นชัดตื้น",
+            "a tight two-shot, {A} on the left and {B} on the right, facing each other close, both faces visible to camera; shirts unbuttoned, collars or ties loosened, warm light, shallow focus",
+            "ทูช็อตระยะชิด",{light:"golden",ward:"loosened"}),
           S("ecu","eye","100","static",3,"A",
-            "อีซียูผิวข้างคอหรือหัวไหล่ด้านข้างของ{A} {A}หันหน้าไปทาง{B} เห็นข้างแก้มหรือโปรไฟล์{A} เหงื่อวาวในแสงชัดตื้น",
-            "extreme close-up of skin on the side of {A}'s neck or shoulder; {A} is turned toward {B}, {A}'s cheek or profile visible to camera, a sweat sheen in shallow light",
-            "เนื้อผิวใกล้ๆ",{light:"soft"}),
+            "อีซียูผิวข้างคอหรือหัวไหล่ด้านข้างของ{A} {A}หันหน้าไปทาง{B} เห็นข้างแก้มหรือโปรไฟล์{A} เสื้อเลื่อนหลุดจากไหล่ค้างที่ข้อศอก เหงื่อวาวในแสงชัดตื้น",
+            "extreme close-up of skin on the side of {A}'s neck or shoulder; {A} is turned toward {B}, {A}'s cheek or profile visible to camera; the shirt has slipped off the shoulders and hangs at the elbows, a sweat sheen in shallow light",
+            "เนื้อผิวใกล้ๆ",{light:"soft",ward:"slipping"}),
           S("mcu","eye","85","pushin",4,"B",
-            "โคลส {A}เป็นโปรไฟล์หรือหันหน้าเข้ากล้อง เห็นใบหน้า{A} {B}อยู่ใกล้จูบที่คอ{A} เห็นใบหน้า{B} ลมหายใจหนัก แสงอุ่นตกบนผิวที่วาว ชัดตื้น",
-            "medium close-up: {A} in profile or facing camera, {A}'s face visible; {B} close, kissing {A}'s neck, {B}'s face also visible; heavier breath, warm light on a sweat-sheen, shallow focus",
-            "ลมหายใจและจูบที่คอ",{light:"golden"}),
+            "โคลส {A}เป็นโปรไฟล์หรือหันหน้าเข้ากล้อง เห็นใบหน้า{A} {B}อยู่ใกล้จูบที่คอ{A} เห็นใบหน้า{B} เสื้อเลื่อนหลุดจากไหล่ค้างที่ข้อศอก ลมหายใจหนัก แสงอุ่นตกบนผิวที่วาว ชัดตื้น",
+            "medium close-up: {A} in profile or facing camera, {A}'s face visible; {B} close, kissing {A}'s neck, {B}'s face also visible; shirts slipped off the shoulders hanging at the elbows; heavier breath, warm light on a sweat-sheen, shallow focus",
+            "ลมหายใจและจูบที่คอ",{light:"golden",ward:"slipping"}),
           S("ms","over","85","tilt",4,"A",
-            "ทิลต์ช้าตามแผ่นหลังเปลือยของ{A} ซึ่งหันหลังให้กล้อง จากต้นคอลงถึงกลางหลัง แสงย้อนเป็นขอบบาง เหงื่อวาว กล้องไม่ต่ำกว่าราวเอว เห็นใบหน้า{B} หันมาทางกล้องที่ขอบเฟรม",
-            "a slow tilt down {A}'s bare back; {A} faces away from camera, from the nape to mid-back, a thin rim of backlight on a sweat sheen; the frame stays above the waist; {B}'s face is visible to camera at the edge of the frame",
-            "ทิลต์ช้าตามแผ่นหลัง",{light:"back"}),
+            "ทิลต์ช้าตามแผ่นหลังเปลือยทั้งแผ่นของ{A} ซึ่งหันหลังให้กล้อง ไม่สวมเสื้อ มีผ้าปูขาวคลุมด้านหน้าถึงเอวหรืออก จากต้นคอลงถึงกลางหลัง แสงย้อนเป็นขอบบาง เหงื่อวาว กล้องไม่ต่ำกว่าราวเอว เห็นใบหน้า{B} หันมาทางกล้องที่ขอบเฟรม",
+            "a slow tilt down {A}'s fully bare back; {A} faces away from camera, not wearing a shirt, a white sheet covers the front to the waist or chest, from the nape to mid-back, a thin rim of backlight on a sweat sheen; the frame stays above the waist; {B}'s face is visible to camera at the edge of the frame",
+            "ทิลต์ช้าตามแผ่นหลัง",{light:"back",ward:"covered"}),
           S("cu","eye","85","pushin",3,"AB",
             "ทั้งคู่หันหน้าเข้าหากัน จูบช้า มุมโปรไฟล์ เห็นใบหน้าทั้งคู่จากด้านข้าง ชัดตื้นมาก แสงย้อนวาวบนเหงื่อที่ผิว",
             "they face each other and kiss slowly, seen in profile, both faces visible from the side, very shallow depth of field, backlight catching sweat on the skin",
-            "จูบช้าชัดตื้น",{light:"back"}),
+            "จูบช้าชัดตื้น",{light:"back",ward:"covered"}),
           S("mcu","eye","50","orbit",5,"AB",
             "ทั้งคู่หันหน้าเข้าหากัน นอนชิดติดกันใต้ผ้าขาวที่คลุมลำตัวทั้งผืน เห็นใบหน้าทั้งคู่ แสงวาบตามรูปใต้ผ้า กล้องออร์บิตช้า ผ้าไม่เลื่อนออก",
             "they lie facing each other, pressed close under a white sheet that covers them completely, both faces visible to camera; light models the forms beneath the cloth as the camera slowly orbits; the sheet never slips",
-            "ชิดกันใต้ผ้า กล้องวนช้า",{light:"back"}),
+            "ชิดกันใต้ผ้า กล้องวนช้า",{light:"back",ward:"covered"}),
           S("ins","over","100","static",3,"AB",
             "อินเสิร์ต นิ้วกำผ้าปูแน่น เส้นเอ็นหลังมือตึงในแสงข้างเตียง",
             "insert: fingers gripping the sheets tight, tendons tight across the hand in the bedside light",
-            "มือกำผ้าปู",{light:"golden"}),
+            "มือกำผ้าปู",{light:"golden",ward:"covered"}),
           S("wide","eye","35","pullout",4,"AB",
             "ภาพเงาทาบแสงย้อนที่"+pl.sil+" ทั้งคู่หันหน้าเข้าหากัน เห็นโปรไฟล์ใบหน้าทั้งคู่ ชิดกันใต้ผ้า กล้องถอยช้าแล้วค้าง ไม่เห็นรายละเอียดร่างกาย",
             "backlit silhouettes against "+pl.silEn+", facing each other in profile, both profiles visible, close together under the sheet; the camera pulls out slowly and holds, with no anatomical detail",
-            "เงาทาบแสงย้อน ตัดก่อนจุดสูงสุด",{beat:"ตัดหลบ",light:"back"}),
+            "เงาทาบแสงย้อน ตัดก่อนจุดสูงสุด",{beat:"ตัดหลบ",light:"back",ward:"covered"}),
           S("two","eye","50","static",5,"AB",
             "อาฟเตอร์โกลว์ แสงอุ่นนิ่ง ทั้งคู่หันหน้าเข้าหากัน ยังชิดกันใต้ผ้า เห็นใบหน้าทั้งคู่ ลมหายใจค่อยช้าลง เหงื่อวาวบนผิว นิ้วมือประสานหลวมๆ กล้องค้างแล้วจางช้า",
             "afterglow: still warm quiet light, they face each other, still close under the sheet, both faces visible, breath slowing, a sweat sheen on the skin, fingers loosely intertwined; the camera holds, then fades slowly",
-            "อาฟเตอร์โกลว์",{light:"soft"})
+            "อาฟเตอร์โกลว์",{light:"soft",ward:"covered"})
         ] : [
           S("est","eye","35","pushin",4,"AB",
             "ไวด์"+pl.room+" แสงอุ่นต่ำ {A}กับ{B}ยืนหันหน้าเข้าหากันกลางห้อง {A}ซ้าย {B}ขวา ห่างกันครึ่งก้าว สบตากัน เห็นใบหน้าทั้งคู่ กล้องดันเข้าช้า",
@@ -226,15 +232,15 @@
           S("cu","eye","85","pushin",5,"AB",
             "ทั้งคู่หันหน้าเข้าหากัน จูบช้า มุมโปรไฟล์ เห็นใบหน้าทั้งคู่จากด้านข้าง ชัดตื้น แสงย้อนขอบผม",
             "they face each other and kiss slowly, seen in profile, both faces visible from the side, shallow depth of field, backlight rimming the hair",
-            "จูบช้าชัดตื้น",{beat:"จูบ",light:"back"}),
+            "จูบช้าชัดตื้น",{beat:"จูบ",light:"back",ward:"loosened"}),
           S("mcu","eye","50","orbit",4,"AB",
             "ทั้งคู่หันหน้าเข้าหากัน จูบลึกขึ้นเล็กน้อย เห็นใบหน้าทั้งคู่ กล้องออร์บิตช้าล้อม ระยะชัดตื้น",
             "they face each other as the kiss deepens slightly, both faces visible; the camera slowly dollies around them, shallow focus",
-            "จูบลึกขึ้น กล้องวนช้า",{light:"back"}),
+            "จูบลึกขึ้น กล้องวนช้า",{light:"back",ward:"loosened"}),
           S("ins","over","100","static",3,"AB",
             "อินเสิร์ต นิ้วมือทั้งคู่ประสานกันช้าๆ",
             "insert: their hands slowly intertwine",
-            "มือประสาน",{light:"golden"}),
+            "มือประสาน",{light:"golden",ward:"loosened"}),
           S("ecu","eye","85","static",4,"",
             pl.cut+" ไม่เห็นตัวคนในเฟรม",
             pl.cutEn+", with no one in frame",
@@ -242,19 +248,19 @@
           S("wide","eye","35","pullout",5,"AB",
             "ภาพเงาทาบแสงย้อนที่"+pl.sil+" ทั้งคู่หันหน้าเข้าหากัน เห็นโปรไฟล์ใบหน้าทั้งคู่ กล้องถอยช้าแล้วค้างก่อนจาง ไม่เห็นรายละเอียดร่างกาย",
             "backlit silhouettes against "+pl.silEn+", facing each other in profile, both profiles visible; the camera pulls out slowly and holds before a fade, with no anatomical detail",
-            "เงาทาบแสงย้อน ตัดก่อนจุดสูงสุด",{light:"back"})
+            "เงาทาบแสงย้อน ตัดก่อนจุดสูงสุด",{light:"back",ward:"loosened"})
         ];
         if (o.morning) out.push(
           S("est","eye","35","tilt",4,"",
             pl.morn+(r ? " ผ้าปูที่นอนยังยุ่ง แสงเช้าอ่อนผ่านม่าน" : " แสงนุ่มผ่านผ้าม่าน"),
             pl.mornEn+(r ? ", the sheets still rumpled, soft morning light through the curtains" : ", soft light through the curtains"),
-            "เวลาผ่านไป แสงเช้า",{beat:"เช้าวันรุ่งขึ้น",light:"morning"}),
+            "เวลาผ่านไป แสงเช้า",{beat:"เช้าวันรุ่งขึ้น",light:"morning",ward:"full"}),
           S("two","eye","50","pushin",5,"AB",
             r ? "{A}กับ{B}นอนหันหน้าเข้าหากัน ยิ้ม เห็นใบหน้าทั้งคู่ ห่อด้วยผ้าห่ม ไหล่ด้านข้างโผล่เล็กน้อย ผ้าคลุมลำตัวตลอด"
               : "{A}กับ{B}นอนหันหน้าเข้าหากัน ยิ้ม เห็นใบหน้าทั้งคู่ ห่อด้วยผ้าห่ม แสงเช้าอ่อน",
             r ? "{A} and {B} lie facing each other, smiling, both faces visible, wrapped in a blanket, a hint of bare shoulder at the side, the cloth covering them throughout"
               : "{A} and {B} lie facing each other, smiling, both faces visible, wrapped in a blanket, in soft morning light",
-            "เช้าวันรุ่งขึ้น ทั้งคู่อยู่ด้วยกัน",{light:"morning"})
+            "เช้าวันรุ่งขึ้น ทั้งคู่อยู่ด้วยกัน",{light:"morning",ward:"covered"})
         );
         out.forEach((x) => {
           const th = x.th || "", en = x.en || "";
@@ -404,5 +410,5 @@
     cabin: { th: "กระท่อมริมทะเล", en: "a cabin by the sea" }
   };
 
-  window.GMData = { SIZES, ANGLES, LENSES, MOVES, LIGHTS, POSITIONS, SCENE_TEMPLATES, STRUCTURES, DEMO, LOVE_PLACE };
+  window.GMData = { SIZES, ANGLES, LENSES, MOVES, LIGHTS, POSITIONS, WARDS, SCENE_TEMPLATES, STRUCTURES, DEMO, LOVE_PLACE };
 })();
