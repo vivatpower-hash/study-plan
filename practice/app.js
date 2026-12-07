@@ -6,7 +6,7 @@ const TH = '๐๑๒๓๔๕๖๗๘๙';
 const th = s => String(s).replace(/[0-9]/g, d => TH[d]);
 const ar = s => String(s == null ? '' : s).replace(/[๐-๙]/g, ch => String(TH.indexOf(ch)));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const mmss = sec => { sec = Math.max(0, Math.floor(sec)); return th(String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0')); };
+const mmss = sec => { sec = Math.max(0, Math.floor(sec)); return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); };
 const EXAM_ORDER = ['ผู้ช่วยผู้พิพากษา', 'อัยการผู้ช่วย', 'เนติ'];
 const EXAM_SHORT = { 'ผู้ช่วยผู้พิพากษา': 'ผช.', 'อัยการผู้ช่วย': 'อัยการ', 'เนติ': 'เนติ' };
 const norm = s => ar(s).replace(/\s+/g, ' ').trim();
@@ -197,7 +197,7 @@ async function appendImages(box, q, want) {
 /* =====================================================================
    PRACTICE
    ===================================================================== */
-const P = { q: null, ink: null, pages: [], cur: 0, t: null, tab: 'q', revealed: false, fold: false, saveT: 0 };
+const P = { q: null, ink: null, pages: [], cur: 0, t: null, tab: 'q', revealed: false, fold: false, split: 'third', liveSplit: false, saveT: 0 };
 function ink() {
   if (P.ink) return P.ink;
   const paper = $('paper');
@@ -210,7 +210,14 @@ function ink() {
   stack.addEventListener('touchstart', guard, { passive: false });
   stack.addEventListener('touchmove', guard, { passive: false });
   stack.addEventListener('contextmenu', e => e.preventDefault());
-  if (window.ResizeObserver) new ResizeObserver(() => { if ($('vPrac').classList.contains('on')) P.ink.resize(); }).observe(paper);
+  if (window.ResizeObserver) new ResizeObserver(() => {
+    if (!$('vPrac').classList.contains('on')) return;
+    if (P.liveSplit) return; // live drag: CSS height only; ink.resize() runs on snap
+    const stack = $('paperStack');
+    const top = stack ? stack.scrollTop : 0;
+    P.ink.resize();
+    if (stack) stack.scrollTop = top;
+  }).observe(paper);
   return P.ink;
 }
 function updateUndo() { $('undoBtn').disabled = !(P.ink && P.ink.canUndo()); }
@@ -228,14 +235,14 @@ async function openPractice(id) {
     P.t = { state: 'idle', acc: 0, since: 0, limit: S.minutes * 60 };
     P.revealed = false;
   }
-  P.cur = 0; P.tab = P.revealed ? 'f' : 'q'; P.fold = false;
+  P.cur = 0; P.tab = P.revealed ? 'f' : 'q'; P.fold = false; P.split = 'third'; P.liveSplit = false;
   $('pracTitle').textContent = qLabel(q);
   $('pracSub').textContent = [q.is_model ? '★ แบบหลัก' : '', q.pattern ? 'แบบ: ' + q.pattern : '', (q.topic || []).join(', '), q.done ? `เคยทำ ${th(q.attempts || 1)} ครั้ง` : ''].filter(Boolean).join(' · ') || 'เขียนตอบบนกระดาษเส้น';
   show('vPrac');
   DB.meta('openQ', id);
   const k = ink();
-  requestAnimationFrame(() => { k.resize(); loadPage(0); });
   renderTimer(); renderPane(); renderPages(); renderPracBar();
+  requestAnimationFrame(() => { applyQSplit('third'); loadPage(0); });
 }
 function loadPage(i) {
   P.cur = i;
@@ -321,13 +328,109 @@ document.querySelectorAll('#qTabs button').forEach(b => b.onclick = () => {
   P.tab = b.dataset.t; if (P.tab === 'f') P.revealed = true;
   renderPane(); renderPracBar();
 });
-$('qFold').onclick = () => { P.fold = true; renderPane(); renderPracBar(); };
-$('qRail').onclick = () => { P.fold = false; renderPane(); renderPracBar(); };
+$('qFold').onclick = () => { applyQSplit(P.split === 'collapsed' ? 'third' : 'collapsed'); };
+$('qRail').onclick = () => { applyQSplit('third'); };
+
+/* —— question/paper split: 3 snap points, live CSS height, ink.resize on snap —— */
+const SPLIT_MIN_PAPER = 72;
+const SPLIT_COLLAPSED = 54;
+
+function splitLimits() {
+  const main = $('pracMain'), handle = $('splitHandle');
+  const tools = document.querySelector('#vPrac .tools');
+  const bar = document.querySelector('#vPrac .pracbar');
+  const H = main ? main.clientHeight : 0;
+  const chrome = (handle ? handle.offsetHeight : 28) + (tools ? tools.offsetHeight : 56) + (bar ? bar.offsetHeight : 56);
+  const max = Math.max(SPLIT_COLLAPSED, H - chrome - SPLIT_MIN_PAPER);
+  const third = Math.max(SPLIT_COLLAPSED, Math.min(Math.round(H / 3), max));
+  return { collapsed: SPLIT_COLLAPSED, third, full: Math.min(neededQuestionHeight(), max), max };
+}
+
+function neededQuestionHeight() {
+  const pane = $('qpane'), body = $('qBody'), head = pane && pane.querySelector('.qhead');
+  if (!pane || !body) return 200;
+  const prevH = pane.style.height;
+  const wasMin = pane.classList.contains('split-min');
+  const prevLive = P.liveSplit;
+  P.liveSplit = true; // probe layout only; don't let ResizeObserver resize ink
+  pane.classList.remove('split-min');
+  pane.style.height = ((head ? head.offsetHeight : SPLIT_COLLAPSED) + 80) + 'px';
+  void pane.offsetHeight;
+  const need = (head ? head.offsetHeight : SPLIT_COLLAPSED) + body.scrollHeight + 4;
+  if (wasMin) pane.classList.add('split-min');
+  pane.style.height = prevH;
+  P.liveSplit = prevLive;
+  return need;
+}
+
+function resizeInkKeepScroll() {
+  const stack = $('paperStack');
+  const top = stack ? stack.scrollTop : 0;
+  if (P.ink) P.ink.resize();
+  if (stack) stack.scrollTop = top;
+}
+
+function setPaneHeight(px, live) {
+  const pane = $('qpane');
+  if (!pane) return;
+  const lim = splitLimits();
+  px = Math.max(lim.collapsed, Math.min(lim.max, px));
+  const isMin = px <= lim.collapsed + 8;
+  pane.classList.toggle('split-min', isMin);
+  pane.style.height = Math.round(px) + 'px';
+  if (!live) resizeInkKeepScroll();
+}
+
+function applyQSplit(name) {
+  const lim = splitLimits();
+  const px = name === 'collapsed' ? lim.collapsed : name === 'full' ? lim.full : lim.third;
+  P.split = name === 'full' || name === 'collapsed' ? name : 'third';
+  setPaneHeight(px, false);
+}
+
+function snapQSplit(px) {
+  const lim = splitLimits();
+  const pts = [['collapsed', lim.collapsed], ['third', lim.third], ['full', lim.full]];
+  let best = pts[0];
+  for (const p of pts) if (Math.abs(p[1] - px) < Math.abs(best[1] - px)) best = p;
+  applyQSplit(best[0]);
+}
+
+(function initSplit() {
+  const h = $('splitHandle');
+  if (!h) return;
+  let drag = null;
+  h.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'pen') return;          // Pencil writes only on the paper
+    if (e.pointerType !== 'touch' && e.pointerType !== 'mouse') return;
+    if (P.ink && P.ink.drawing) return;           // ignore handle mid-stroke
+    e.preventDefault();
+    try { h.setPointerCapture(e.pointerId); } catch (err) {}
+    P.liveSplit = true;
+    drag = { id: e.pointerId, y0: e.clientY, h0: $('qpane').getBoundingClientRect().height };
+  });
+  h.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    setPaneHeight(drag.h0 + (e.clientY - drag.y0), true); // CSS height only
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const now = $('qpane').getBoundingClientRect().height;
+    drag = null;
+    P.liveSplit = false;
+    snapQSplit(now); // ink.resize() once, on snap
+  };
+  h.addEventListener('pointerup', end);
+  h.addEventListener('pointercancel', end);
+  window.addEventListener('resize', () => {
+    if (!$('vPrac').classList.contains('on') || P.liveSplit) return;
+    applyQSplit(P.split || 'third');
+  });
+})();
 
 async function renderPane() {
   const q = P.q, pane = $('qpane'), body = $('qBody');
   const stopped = P.t.state === 'stopped';
-  pane.classList.toggle('fold-on', P.fold);
   pane.classList.toggle('flag-open', P.tab === 'f' && stopped);
   $('qRail').textContent = P.tab === 'f' && stopped ? '› ธง' : '› โจทย์';
   const ft = $('flagTab');
@@ -352,6 +455,7 @@ async function renderPane() {
     if (token !== renderPane._n) return;
     if (!q.question_text && !ib.childNodes.length) body.insertAdjacentHTML('beforeend', '<div class="lockbox">ไม่มีข้อความโจทย์ — กด “แก้ไข” ในหน้าเลือกข้อเพื่อเพิ่ม</div>');
     if (P.tab === 'f' && !stopped) body.insertAdjacentHTML('beforeend', '<div class="lockbox">🔒 ธงซ่อนอยู่ · กด ■ หยุดเวลาก่อน</div>');
+    if (P.split) requestAnimationFrame(() => applyQSplit(P.split));
     return;
   }
   // flag tab (only after stop)
@@ -370,6 +474,7 @@ async function renderPane() {
   } else if (link) {
     body.insertAdjacentHTML('beforeend', `<div style="margin-top:10px;white-space:normal"><a class="pill gray" href="${esc(link)}" target="_blank" rel="noopener noreferrer">หน้าต้นทาง ↗</a></div>`);
   }
+  if (P.split) requestAnimationFrame(() => applyQSplit(P.split));
 }
 
 /* drafts */
@@ -707,5 +812,5 @@ $('importFile').onchange = async e => {
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
-window.__app = { P, S, C, loadAll, openPractice };
+window.__app = { P, S, C, loadAll, openPractice, applyQSplit, snapQSplit, splitLimits };
 })();

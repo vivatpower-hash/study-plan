@@ -118,10 +118,12 @@ class InkSurface {
   }
 
   _measure() {
-    const w = Math.max(1, this.paper.clientWidth);
+    const rawW = Math.max(1, this.paper.clientWidth);
     const visH = Math.max(1, this.paper.clientHeight);
     this.dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
     this.rect = this.liveEl.getBoundingClientRect();
+    // Ignore 1px scrollbar/rounding jitter so a height-only split change never rescales ink.
+    const w = (this.paperW > 1 && Math.abs(rawW - this.paperW) <= 1) ? this.paperW : rawW;
     let maxY = visH;
     const scaleX = w / (this.paperW || w);
     for (const s of this.strokes) {
