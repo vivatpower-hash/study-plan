@@ -40,10 +40,17 @@ function cssWidth(base, pressure) {
   return base * (0.4 + 0.9 * p);
 }
 
+const NOTES_COLOR = '#1238B0';
+const NOTES_WIDTH = 2.3;
+
 class InkSurface {
-  constructor(paperEl, committed, live) {
+  constructor(paperEl, committed, live, opts) {
+    opts = opts || {};
     this.paper = paperEl;
-    this.stack = paperEl.querySelector('.paper-stack') || paperEl;
+    this.mode = opts.mode || 'paper'; // 'paper' | 'notes'
+    this.stack = opts.stack || paperEl.querySelector('.paper-stack') || paperEl;
+    this.contentEl = opts.contentEl || null;
+    this.hitEl = opts.hitEl || live;
     this.committedEl = committed;
     this.liveEl = live;
     this.strokes = [];
@@ -58,8 +65,10 @@ class InkSurface {
     this.contentH = 1;
     this.dpr = 1;
     this.tool = 'pen';
-    this.color = '#1b2433';
-    this.width = 1.7; // 0.5 mm-ish
+    this.noteColor = opts.color || NOTES_COLOR;
+    this.noteWidth = opts.width || NOTES_WIDTH;
+    this.color = this.mode === 'notes' ? this.noteColor : '#1b2433';
+    this.width = this.mode === 'notes' ? this.noteWidth : 1.7; // 0.5 mm-ish
     this.onChange = null;
     this.onSwipe = null;
     this._touch = null;
@@ -72,19 +81,28 @@ class InkSurface {
     this._onUp = this._onUp.bind(this);
     this._onCancel = this._onCancel.bind(this);
     const t = { capture: true };
-    live.addEventListener('pointerdown', this._onDown, t);
-    live.addEventListener('pointermove', this._onMove, t);
-    live.addEventListener('pointerup', this._onUp, t);
-    live.addEventListener('pointercancel', this._onCancel, t);
-    live.addEventListener('lostpointercapture', this._onCancel, t);
+    const hit = this.hitEl;
+    hit.addEventListener('pointerdown', this._onDown, t);
+    hit.addEventListener('pointermove', this._onMove, t);
+    hit.addEventListener('pointerup', this._onUp, t);
+    hit.addEventListener('pointercancel', this._onCancel, t);
+    hit.addEventListener('lostpointercapture', this._onCancel, t);
     // iOS + touch-action:none: keep the finger-scroll from being cancelled
-    live.addEventListener('touchmove', (e) => {
+    hit.addEventListener('touchmove', (e) => {
       if (this.drawing || this._touch) e.preventDefault();
     }, { capture: true, passive: false });
   }
 
   setTool({ tool, color, width }) {
     if (tool) this.tool = tool;
+    if (this.mode === 'notes') {
+      if (this.tool !== 'eraser') {
+        this.tool = 'pen';
+        this.color = this.noteColor;
+        this.width = this.noteWidth;
+      }
+      return;
+    }
     if (color) this.color = color;
     if (width) this.width = width === 0.7 ? 2.5 : 1.7;
   }
@@ -115,6 +133,8 @@ class InkSurface {
   }
 
   resize() {
+    // Collapsed split hides #qBody (display:none) — a 0-width measure must not rescale notes.
+    if (this.mode === 'notes' && (this.paper.clientWidth < 8 || this.stack.clientWidth < 8)) return;
     this._measure();
     this._sizeCanvas(this.committedEl);
     this._sizeCanvas(this.liveEl);
@@ -130,7 +150,6 @@ class InkSurface {
     // Ignore 1px scrollbar/rounding jitter so a height-only split change never rescales ink.
     const w = (this.paperW > 1 && Math.abs(rawW - this.paperW) <= 1) ? this.paperW : rawW;
     const scaleX = w / (this.paperW || w);
-    this.pageH = Math.round(w * A4_RATIO);
     let inkBottom = 0;
     for (const s of this.strokes) {
       for (const p of s.points) {
@@ -139,6 +158,14 @@ class InkSurface {
       }
     }
     this.paperW = w;
+    if (this.mode === 'notes') {
+      const textH = this.contentEl ? this.contentEl.offsetHeight : 0;
+      const visH = Math.max(1, this.stack.clientHeight || 0);
+      this.pageH = Math.max(textH, visH, Math.ceil(inkBottom + 8));
+      this.contentH = this.pageH;
+      return;
+    }
+    this.pageH = Math.round(w * A4_RATIO);
     // Fixed A4 sheet + footer. Taller legacy drafts stay fully scrollable (ink is never cropped).
     this.contentH = Math.max(this.pageH + PAGE_END_H, Math.ceil(inkBottom + 24));
     const bg = this.paper.querySelector('.paper-bg');
@@ -203,15 +230,18 @@ class InkSurface {
 
   _onDown(e) {
     if (e.pointerType !== 'pen') {
+      // Notes sit over the question: finger/mouse keep native scroll, buttons, and selection.
+      if (this.mode === 'notes') return;
       if (e.pointerType === 'touch' || e.pointerType === 'mouse') {
         e.preventDefault();
-        try { this.liveEl.setPointerCapture(e.pointerId); } catch (err) {}
+        try { this.hitEl.setPointerCapture(e.pointerId); } catch (err) {}
         this._touch = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: this.stack.scrollTop, t: e.timeStamp };
       }
       return;
     }
+    if (this.mode === 'notes' && e.target && e.target.closest && e.target.closest('button, a, input, textarea')) return;
     e.preventDefault();
-    try { this.liveEl.setPointerCapture(e.pointerId); } catch (err) {}
+    try { this.hitEl.setPointerCapture(e.pointerId); } catch (err) {}
     const start = this._pt(e);
     if (start.y > this.pageH) return; // started past the A4 edge (footer) — no ink
     this.drawing = true;
@@ -486,3 +516,5 @@ window.InkSurface = InkSurface;
 window.InkMetrics = InkMetrics;
 window.LINE = LINE;
 window.A4_RATIO = A4_RATIO;
+window.NOTES_COLOR = NOTES_COLOR;
+window.NOTES_WIDTH = NOTES_WIDTH;

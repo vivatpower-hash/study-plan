@@ -73,7 +73,13 @@
         </div>
         <button class="fold" id="qFold" aria-label="ย่อ/ขยายโจทย์">‹</button>
       </div>
-      <div class="qbody scroll" id="qBody"></div>
+      <div class="qbody scroll" id="qBody">
+        <div class="qbody-inner" id="qInner">
+          <div class="qtext" id="qText"></div>
+          <canvas id="qInkCommitted"></canvas>
+          <canvas id="qInkLive"></canvas>
+        </div>
+      </div>
       <button class="qrail" id="qRail">› โจทย์</button>
     </aside>
     <div class="split-handle" id="splitHandle" role="separator" aria-orientation="horizontal" aria-label="ลากปรับช่องโจทย์"><i></i></div>
@@ -98,7 +104,7 @@
         </div>
       </div>
       <div class="pracbar">
-        <div class="hint" id="pracHint">เขียนด้วย Pencil · นิ้วเลื่อนหน้า</div>
+        <div class="hint" id="pracHint">เขียนด้วย Pencil · โน้ตโจทย์สีน้ำเงิน · นิ้วเลื่อนหน้า</div>
         <button class="pill yel big" id="revealBtn" disabled>🔒 กดดูธง (หลังหยุดเวลา)</button>
         <button class="pill green big" id="finishBtn" hidden>✓ บันทึกว่าทำแล้ว</button>
       </div>

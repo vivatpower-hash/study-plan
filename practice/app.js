@@ -197,13 +197,17 @@ async function appendImages(box, q, want) {
 /* =====================================================================
    PRACTICE
    ===================================================================== */
-const P = { q: null, ink: null, pages: [], cur: 0, t: null, tab: 'q', revealed: false, fold: false, split: 'third', liveSplit: false, saveT: 0 };
+const P = { q: null, ink: null, qink: null, notes: { strokes: [], paperW: 0 }, lastInk: 'paper', pages: [], cur: 0, t: null, tab: 'q', revealed: false, fold: false, split: 'third', liveSplit: false, saveT: 0 };
 function ink() {
   if (P.ink) return P.ink;
   const paper = $('paper');
   P.ink = new InkSurface(paper, $('inkCommitted'), $('inkLive'));
   P.ink.setTool({ tool: 'pen', width: 0.5 });
-  P.ink.onChange = () => { P.pages[P.cur] = { strokes: P.ink.getStrokes().slice(), paperW: P.ink.paperW }; queueSaveDraft(); updateUndo(); };
+  P.ink.onChange = () => {
+    P.pages[P.cur] = { strokes: P.ink.getStrokes().slice(), paperW: P.ink.paperW };
+    P.lastInk = 'paper';
+    queueSaveDraft(); updateUndo();
+  };
   // Pencil: stop iOS from turning stylus touches into scroll / selection / magnifier.
   const stack = $('paperStack');
   const guard = e => { if (stylusTouchFrom(e)) e.preventDefault(); };
@@ -220,7 +224,46 @@ function ink() {
   }).observe(paper);
   return P.ink;
 }
-function updateUndo() { $('undoBtn').disabled = !(P.ink && P.ink.canUndo()); }
+function qink() {
+  if (P.qink) return P.qink;
+  const inner = $('qInner'), live = $('qInkLive'), body = $('qBody');
+  P.qink = new InkSurface(inner, $('qInkCommitted'), live, {
+    mode: 'notes', stack: body, contentEl: $('qText'), hitEl: inner,
+    color: window.NOTES_COLOR, width: window.NOTES_WIDTH,
+  });
+  P.qink.onChange = () => {
+    P.notes = { strokes: P.qink.getStrokes().slice(), paperW: P.qink.paperW };
+    P.lastInk = 'notes';
+    queueSaveDraft(); updateUndo();
+  };
+  const guard = e => { if (stylusTouchFrom(e)) e.preventDefault(); };
+  body.addEventListener('touchstart', guard, { passive: false });
+  body.addEventListener('touchmove', guard, { passive: false });
+  body.addEventListener('contextmenu', e => e.preventDefault());
+  if (window.ResizeObserver) new ResizeObserver(() => {
+    if (!$('vPrac').classList.contains('on')) return;
+    if (P.liveSplit) return;
+    if (P.tab === 'f' && P.t && P.t.state === 'stopped') return;
+    const top = body.scrollTop;
+    P.qink.resize();
+    body.scrollTop = top;
+  }).observe(inner);
+  return P.qink;
+}
+function snapshotNotes() {
+  if (P.qink) P.notes = { strokes: P.qink.getStrokes().slice(), paperW: P.qink.paperW };
+  const n = P.notes || { strokes: [], paperW: 0 };
+  return { strokes: (n.strokes || []).slice(), paperW: n.paperW || 0 };
+}
+function loadNotes() {
+  const n = P.notes || { strokes: [], paperW: 0 };
+  qink().setStrokes(n.strokes || [], n.paperW);
+  updateUndo();
+}
+function updateUndo() {
+  const s = P.lastInk === 'notes' ? P.qink : P.ink;
+  $('undoBtn').disabled = !(s && s.canUndo());
+}
 
 async function openPractice(id) {
   const q = await DB.get('questions', id);
@@ -230,19 +273,24 @@ async function openPractice(id) {
   if (d) {
     P.pages = d.pages && d.pages.length ? d.pages : [{ strokes: [] }];
     P.t = d.timer; P.revealed = !!d.revealed;
+    P.notes = d.notes && Array.isArray(d.notes.strokes)
+      ? { strokes: d.notes.strokes.slice(), paperW: d.notes.paperW || 0 }
+      : { strokes: [], paperW: 0 };
   } else {
     P.pages = [{ strokes: [] }];
     P.t = { state: 'idle', acc: 0, since: 0, limit: S.minutes * 60 };
     P.revealed = false;
+    P.notes = { strokes: [], paperW: 0 };
   }
   P.cur = 0; P.tab = P.revealed ? 'f' : 'q'; P.fold = false; P.split = 'third'; P.liveSplit = false;
+  P.lastInk = 'paper';
   $('pracTitle').textContent = qLabel(q);
   $('pracSub').textContent = [q.is_model ? '★ แบบหลัก' : '', q.pattern ? 'แบบ: ' + q.pattern : '', (q.topic || []).join(', '), q.done ? `เคยทำ ${th(q.attempts || 1)} ครั้ง` : ''].filter(Boolean).join(' · ') || 'เขียนตอบบนกระดาษเส้น';
   show('vPrac');
   DB.meta('openQ', id);
-  const k = ink();
+  const k = ink(); qink();
   renderTimer(); renderPane(); renderPages(); renderPracBar();
-  requestAnimationFrame(() => { applyQSplit('third'); loadPage(0); });
+  requestAnimationFrame(() => { applyQSplit('third'); loadPage(0); loadNotes(); });
 }
 function loadPage(i) {
   P.cur = i;
@@ -289,9 +337,15 @@ if ($('paperEndAdd')) $('paperEndAdd').onclick = addPage;
 document.querySelectorAll('.tools .tool[data-tool]').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tools .tool[data-tool]').forEach(x => x.classList.remove('on'));
   b.classList.add('on');
-  ink().setTool({ tool: b.dataset.tool, width: b.dataset.w ? Number(b.dataset.w) : undefined });
+  const tool = { tool: b.dataset.tool, width: b.dataset.w ? Number(b.dataset.w) : undefined };
+  ink().setTool(tool);
+  qink().setTool(tool);
 });
-$('undoBtn').onclick = () => { ink().undo(); };
+$('undoBtn').onclick = () => {
+  const s = P.lastInk === 'notes' ? qink() : ink();
+  s.undo();
+  updateUndo();
+};
 
 /* timer */
 const elapsed = () => P.t.acc + (P.t.state === 'running' ? (Date.now() - P.t.since) / 1000 : 0);
@@ -336,7 +390,7 @@ function renderPracBar() {
   const stopped = P.t.state === 'stopped';
   const hint = $('pracHint');
   if (stopped) { const r = resultText(); hint.className = 'res ' + r.cls; hint.textContent = r.s; }
-  else { hint.className = 'hint'; hint.textContent = 'เขียนด้วย Pencil · นิ้วเลื่อนหน้า · ธงเปิดได้หลังกดหยุด'; }
+  else { hint.className = 'hint'; hint.textContent = 'เขียนด้วย Pencil · โน้ตโจทย์สีน้ำเงิน · นิ้วเลื่อนหน้า'; }
   const rb = $('revealBtn');
   rb.disabled = !stopped;
   rb.textContent = stopped ? (P.tab === 'f' && !P.fold ? '📄 ดูโจทย์' : '🏳 ดูธง') : '🔒 กดดูธง (หลังหยุดเวลา)';
@@ -353,7 +407,18 @@ document.querySelectorAll('#qTabs button').forEach(b => b.onclick = () => {
   P.tab = b.dataset.t; if (P.tab === 'f') P.revealed = true;
   renderPane(); renderPracBar();
 });
-$('qFold').onclick = () => { applyQSplit(P.split === 'full' ? 'third' : P.split === 'third' ? 'collapsed' : 'third'); };
+$('qFold').onclick = ev => {
+  if (ev && ev.pointerType === 'pen') return;
+  applyQSplit(P.split === 'full' ? 'third' : P.split === 'third' ? 'collapsed' : 'third');
+};
+['qTabs', 'qFold', 'qRail', 'flagTab', 'revealBtn'].forEach(id => {
+  const el = $(id);
+  if (!el) return;
+  el.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'pen') { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+});
+
 $('qRail').onclick = () => { applyQSplit('third'); };
 
 /* —— question/paper split: 3 snap points, live CSS height, ink.resize on snap —— */
@@ -381,7 +446,10 @@ function neededQuestionHeight() {
   pane.classList.remove('split-min');
   pane.style.height = ((head ? head.offsetHeight : SPLIT_COLLAPSED) + 80) + 'px';
   void pane.offsetHeight;
-  const need = (head ? head.offsetHeight : SPLIT_COLLAPSED) + body.scrollHeight + 4;
+  // Measure the text only — the notes canvas is absolutely positioned and must not inflate "full".
+  const text = $('qText');
+  const contentH = text ? text.offsetHeight : body.scrollHeight;
+  const need = (head ? head.offsetHeight : SPLIT_COLLAPSED) + contentH + 4;
   if (wasMin) pane.classList.add('split-min');
   pane.style.height = prevH;
   P.liveSplit = prevLive;
@@ -393,6 +461,10 @@ function resizeInkKeepScroll() {
   const top = stack ? stack.scrollTop : 0;
   if (P.ink) P.ink.resize();
   if (stack) stack.scrollTop = top;
+  const body = $('qBody');
+  const qTop = body ? body.scrollTop : 0;
+  if (P.qink) P.qink.resize();
+  if (body) body.scrollTop = qTop;
   syncPaperEnd();
 }
 
@@ -448,7 +520,7 @@ function snapQSplit(px, drag) {
   function onDown(e) {
     if (e.pointerType === 'pen') return;          // Pencil writes only on the paper
     if (e.pointerType !== 'touch' && e.pointerType !== 'mouse') return;
-    if (P.ink && P.ink.drawing) return;
+    if ((P.ink && P.ink.drawing) || (P.qink && P.qink.drawing)) return;
     if (!h.contains(e.target) && e.target !== h) return;
     e.preventDefault();
     try { h.setPointerCapture(e.pointerId); } catch (err) {}
@@ -499,7 +571,7 @@ function snapQSplit(px, drag) {
 })();
 
 async function renderPane() {
-  const q = P.q, pane = $('qpane'), body = $('qBody');
+  const q = P.q, pane = $('qpane'), body = $('qBody'), text = $('qText'), inner = $('qInner');
   const stopped = P.t.state === 'stopped';
   pane.classList.toggle('flag-open', P.tab === 'f' && stopped);
   $('qRail').textContent = P.tab === 'f' && stopped ? '› ธง' : '› โจทย์';
@@ -507,42 +579,45 @@ async function renderPane() {
   ft.classList.toggle('locked', !stopped); ft.classList.toggle('f', stopped);
   ft.textContent = stopped ? 'ธง' : '🔒 ธง';
   document.querySelectorAll('#qTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === P.tab));
+  const notesOn = !(P.tab === 'f' && stopped);
+  if (inner) inner.classList.toggle('notes-off', !notesOn);
   const token = (renderPane._n = (renderPane._n || 0) + 1);
-  body.innerHTML = ''; body.scrollTop = 0;
+  const dest = text || body;
+  dest.innerHTML = ''; body.scrollTop = 0;
   if (P.tab === 'q' || !stopped) {
     const m = document.createElement('div'); m.className = 'meta'; m.textContent = qLabel(q) + (q.topic && q.topic.length ? ' · ' + q.topic.join(', ') : '');
-    body.appendChild(m);
-    if (q.question_text) { const t = document.createElement('div'); t.textContent = q.question_text; body.appendChild(t); }
-    const ib = document.createElement('div'); body.appendChild(ib);
+    dest.appendChild(m);
+    if (q.question_text) { const t = document.createElement('div'); t.textContent = q.question_text; dest.appendChild(t); }
+    const ib = document.createElement('div'); dest.appendChild(ib);
     const nImg = (q.images || []).filter(im => im.role !== 'flag').length;
     if (q.question_text && nImg) {
       // text is OCR (may have slips): original page photo on demand
       const tg = document.createElement('button'); tg.className = 'pill gray imgtoggle';
       tg.textContent = `ดูภาพต้นฉบับ (${th(nImg)})`;
-      tg.onclick = async () => { tg.remove(); await appendImages(ib, q, 'q'); };
+      tg.onclick = async () => { tg.remove(); await appendImages(ib, q, 'q'); if (P.qink) P.qink.resize(); };
       ib.appendChild(tg);
     } else await appendImages(ib, q, 'q');
     if (token !== renderPane._n) return;
-    if (!q.question_text && !ib.childNodes.length) body.insertAdjacentHTML('beforeend', '<div class="lockbox">ไม่มีข้อความโจทย์ — กด “แก้ไข” ในหน้าเลือกข้อเพื่อเพิ่ม</div>');
-    if (P.tab === 'f' && !stopped) body.insertAdjacentHTML('beforeend', '<div class="lockbox">🔒 ธงซ่อนอยู่ · กด ■ หยุดเวลาก่อน</div>');
-    if (P.split) requestAnimationFrame(() => applyQSplit(P.split));
+    if (!q.question_text && !ib.childNodes.length) dest.insertAdjacentHTML('beforeend', '<div class="lockbox">ไม่มีข้อความโจทย์ — กด “แก้ไข” ในหน้าเลือกข้อเพื่อเพิ่ม</div>');
+    if (P.tab === 'f' && !stopped) dest.insertAdjacentHTML('beforeend', '<div class="lockbox">🔒 ธงซ่อนอยู่ · กด ■ หยุดเวลาก่อน</div>');
+    if (P.split) requestAnimationFrame(() => { applyQSplit(P.split); if (notesOn && P.qink) P.qink.resize(); });
     return;
   }
   // flag tab (only after stop)
   const hasFlagImgs = (q.images || []).some(im => im.role !== 'q');
-  if (q.flag_text) { const f = document.createElement('div'); f.className = 'flagbox'; f.textContent = q.flag_text; body.appendChild(f); }
+  if (q.flag_text) { const f = document.createElement('div'); f.className = 'flagbox'; f.textContent = q.flag_text; dest.appendChild(f); }
   if (hasFlagImgs) {
-    const ib = document.createElement('div'); body.appendChild(ib);
+    const ib = document.createElement('div'); dest.appendChild(ib);
     if (q.flag_text) { const tg = document.createElement('button'); tg.className = 'pill gray imgtoggle'; tg.textContent = 'ดูภาพธงต้นฉบับ'; tg.onclick = async () => { tg.remove(); await appendImages(ib, q, 'f'); }; ib.appendChild(tg); }
     else { await appendImages(ib, q, 'f'); if (token !== renderPane._n) return; }
   }
   const link = q.flag_url || q.source_url;
   if (!q.flag_text && !hasFlagImgs) {
     if (link) {
-      body.insertAdjacentHTML('beforeend', `<div class="srcbox"><b>ข้อนี้ไม่มีธงเก็บไว้ในเครื่อง</b><br>เปิดหน้าต้นทางเพื่อเทียบธง${q.source_name ? '<br><span class="muted">' + esc(q.source_name) + '</span>' : ''}${q.has_thong_at_source === false ? '<br><span class="muted">(ต้นทางอาจไม่มีธง)</span>' : ''}<br><a class="pill green" href="${esc(link)}" target="_blank" rel="noopener noreferrer">เปิดหน้าต้นทาง ↗</a></div>`);
-    } else body.insertAdjacentHTML('beforeend', '<div class="lockbox">ยังไม่มีธงสำหรับข้อนี้ — เพิ่มได้ที่ “แก้ไข”</div>');
+      dest.insertAdjacentHTML('beforeend', `<div class="srcbox"><b>ข้อนี้ไม่มีธงเก็บไว้ในเครื่อง</b><br>เปิดหน้าต้นทางเพื่อเทียบธง${q.source_name ? '<br><span class="muted">' + esc(q.source_name) + '</span>' : ''}${q.has_thong_at_source === false ? '<br><span class="muted">(ต้นทางอาจไม่มีธง)</span>' : ''}<br><a class="pill green" href="${esc(link)}" target="_blank" rel="noopener noreferrer">เปิดหน้าต้นทาง ↗</a></div>`);
+    } else dest.insertAdjacentHTML('beforeend', '<div class="lockbox">ยังไม่มีธงสำหรับข้อนี้ — เพิ่มได้ที่ “แก้ไข”</div>');
   } else if (link) {
-    body.insertAdjacentHTML('beforeend', `<div style="margin-top:10px;white-space:normal"><a class="pill gray" href="${esc(link)}" target="_blank" rel="noopener noreferrer">หน้าต้นทาง ↗</a></div>`);
+    dest.insertAdjacentHTML('beforeend', `<div style="margin-top:10px;white-space:normal"><a class="pill gray" href="${esc(link)}" target="_blank" rel="noopener noreferrer">หน้าต้นทาง ↗</a></div>`);
   }
   if (P.split) requestAnimationFrame(() => applyQSplit(P.split));
 }
@@ -554,7 +629,7 @@ async function saveDraft() {
   clearTimeout(P.saveT);
   if (P.ink && P.pages[P.cur] !== undefined) P.pages[P.cur] = { strokes: P.ink.getStrokes().slice(), paperW: P.ink.paperW };
   const t = Object.assign({}, P.t);
-  await DB.put('drafts', { qid: P.q.id, pages: P.pages, timer: t, revealed: P.revealed, at: Date.now() });
+  await DB.put('drafts', { qid: P.q.id, pages: P.pages, notes: snapshotNotes(), timer: t, revealed: P.revealed, at: Date.now() });
   S.drafts.add(P.q.id); askPersist();
 }
 $('pracBack').onclick = async () => {
@@ -564,7 +639,7 @@ $('pracBack').onclick = async () => {
 $('finishBtn').onclick = async () => {
   await saveDraft();
   const q = P.q, secs = Math.round(elapsed());
-  await DB.put('attempts', { qid: q.id, at: Date.now(), secs, limit: P.t.limit, over: P.t.limit > 0 && secs > P.t.limit, pages: P.pages });
+  await DB.put('attempts', { qid: q.id, at: Date.now(), secs, limit: P.t.limit, over: P.t.limit > 0 && secs > P.t.limit, pages: P.pages, notes: snapshotNotes() });
   q.done = true; q.attempts = (q.attempts || 0) + 1; q.last_secs = secs; q.last_at = Date.now();
   await DB.put('questions', q);
   await DB.del('drafts', q.id); S.drafts.delete(q.id);
@@ -882,5 +957,5 @@ $('importFile').onchange = async e => {
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
-window.__app = { P, S, C, loadAll, openPractice, applyQSplit, snapQSplit, splitLimits, cycleSplit, addPage, MAX_PAGES };
+window.__app = { P, S, C, loadAll, openPractice, applyQSplit, snapQSplit, splitLimits, cycleSplit, addPage, MAX_PAGES, qink, snapshotNotes, loadNotes };
 })();

@@ -112,8 +112,12 @@ button:disabled{opacity:.55;cursor:default}
 .fold{width:40px;height:40px;border-radius:12px;background:#fff9;font-size:22px;font-weight:800;color:#7A6A30;
   transform:rotate(90deg)}
 .qpane.split-min .fold{transform:rotate(-90deg)}
-.qbody{flex:1;min-height:0;padding:8px 22px 20px;font-size:21px;font-weight:600;line-height:1.7;color:#16151A;
-  -webkit-user-select:text;user-select:text;white-space:pre-wrap;word-break:break-word}
+.qbody{flex:1;min-height:0;padding:0;font-size:21px;font-weight:600;line-height:1.7;color:#16151A;
+  -webkit-user-select:text;user-select:text;position:relative;overflow-y:scroll;scrollbar-gutter:stable}
+.qbody-inner{position:relative;min-height:100%;overflow:hidden}
+.qtext{padding:8px 22px 20px;white-space:pre-wrap;word-break:break-word}
+.qbody-inner canvas{position:absolute;left:0;top:0;pointer-events:none;z-index:2;touch-action:none}
+.qbody-inner.notes-off canvas{display:none}
 .qbody .meta{font-size:15px;color:#5A4A10;font-weight:800;margin-bottom:8px;white-space:normal}
 .qbody .flagbox{background:var(--flag);border-radius:14px;padding:10px 14px;color:#1A4A35}
 .qbody .lockbox{margin-top:20px;text-align:center;color:#8A7A40;white-space:normal;line-height:1.6}
