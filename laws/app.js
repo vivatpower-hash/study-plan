@@ -24,9 +24,9 @@
   const SUM_OPEN_KEY = "laws-sum-open";
   const ZOOM_KEY = "laws-reader-zoom";
   const WIDE_KEY = "laws-reader-wide";
-  const ZOOM_MIN = 0.85;
-  const ZOOM_MAX = 2;
-  const ZOOM_STEPS = [0.85, 1, 1.15, 1.3, 1.5, 1.75, 2];
+  const ZOOM_MIN = 0.85;  // only two sizes: 85% and 100%, both laid out at the same width (scaled like an image)
+  const ZOOM_MAX = 1;
+  const ZOOM_STEPS = [0.85, 1];
 
   const $ = (id) => document.getElementById(id);
   const app = $("app");
@@ -46,6 +46,8 @@
   const overviews = new Map();
   let ovQuiz = "all";
   let gotoCode = null; // for evidence book
+  let landed = null;   // { book, id, top } where the last jump landed (re-landed once if marks shift the layout)
+  let planCtx = null;  // { keys:Set, label, fromPlan, bookId } when the reader was opened from the study plan
   let searchOpen = false;
 
   function toast(msg) {
@@ -602,9 +604,26 @@
   }
 
   /* ---------- routing ---------- */
+  // The hash may carry a query from the study plan: #/ppp_juract/150?arts=150,151&set=เซตโมฆะ&from=plan
+  // (keys like 226/1 are percent-encoded, so "/" inside a key never splits the path)
   function parseHash() {
-    const raw = (location.hash || "#/").replace(/^#/, "");
-    const parts = raw.split("/").filter(Boolean);
+    const full = (location.hash || "#/").replace(/^#/, "");
+    const qi = full.indexOf("?");
+    const raw = qi < 0 ? full : full.slice(0, qi);
+    const sp = new URLSearchParams(qi < 0 ? "" : full.slice(qi + 1));
+    const dec = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } };
+    const parts = raw.split("/").filter(Boolean).map(dec);
+    const r = parseHashPath(parts);
+    if (r.view === "reader" && (sp.get("arts") || sp.get("from"))) {
+      r.q = {
+        arts: (sp.get("arts") || "").split(",").map((s) => s.trim()).filter(Boolean),
+        set: sp.get("set") || "",
+        fromPlan: sp.get("from") === "plan",
+      };
+    }
+    return r;
+  }
+  function parseHashPath(parts) {
     // / , /m/civil , /m/special , /pao , /pao/264 , /evidence/pva/226
     if (!parts.length) return { view: "shelf" };
     if (parts[0] === "m") {
@@ -636,11 +655,11 @@
     if (book.id === "evidence") {
       const c = code || (art && art.code) || gotoCode || "";
       const k = art ? art.key : "";
-      if (c && k) return `/evidence/${c}/${k}`;
+      if (c && k) return `/evidence/${c}/${encodeURIComponent(k)}`;
       if (c) return `/evidence/${c}`;
       return "/evidence";
     }
-    return art ? `/${book.id}/${art.key}` : `/${book.id}`;
+    return art ? `/${book.id}/${encodeURIComponent(art.key)}` : `/${book.id}`;
   }
 
   async function applyRoute() {
@@ -664,7 +683,24 @@
       return;
     }
     try {
+      if (r.id === "ppp" && r.q && r.q.arts.length && r.q.arts.every((k) => normalizeKey(k))) {
+        // the plan names ป.พ.พ. sections: open the matching เรื่อง book when one book holds all of them
+        let ids = null;
+        for (const k of r.q.arts) {
+          const hit = pppTopicHits(normalizeKey(k), null).map((h) => h.id);
+          ids = ids ? ids.filter((x) => hit.includes(x)) : hit;
+        }
+        if (ids && ids.length === 1) {
+          r.id = ids[0];
+          history.replaceState(null, "", "#" + location.hash.replace(/^#\/ppp\//, "/" + r.id + "/"));
+        }
+      }
       const book = await loadBook(r.id);
+      if (r.q) {
+        planCtx = { keys: new Set(r.q.arts.map(normalizeKey).filter(Boolean)), label: r.q.set, fromPlan: r.q.fromPlan, bookId: book.id };
+      } else if (planCtx && planCtx.bookId !== book.id) {
+        planCtx = null;
+      }
       showReader(book, r);
     } catch (e) {
       toast(e.message || "เปิดเล่มไม่สำเร็จ");
@@ -674,6 +710,7 @@
 
   function showShelf(menu, vocab) {
     current = null;
+    planCtx = null;
     hideArtOffer();
     viewReader.hidden = true;
     viewShelf.hidden = false;
@@ -707,6 +744,7 @@
     else gotoCode = null;
 
     renderPage(book);
+    paintPlanSet();
     renderSide();
     loadSummary(book.id).then(() => renderSumBox());
     loadOverview(book.id).then(() => {
@@ -714,6 +752,11 @@
       refreshMarks();
       renderOverview();
       if (sideMode === "toc" || sideMode === "plan") renderSide();
+      // the star marks above change block heights after the jump: if the reader has not scrolled yet, land again
+      if (landed && landed.book === book && pageScroller().scrollTop === landed.top && document.getElementById(landed.id)) {
+        scrollToArt(landed.id, false);
+        landed.top = pageScroller().scrollTop;
+      }
     });
 
     let art = null;
@@ -736,7 +779,9 @@
       }
       $("gotoInput").value = toArab(art.key);
       scrollToArt(art.id, true);
+      landed = { book, id: art.id, top: pageScroller().scrollTop };
     } else {
+      landed = null;
       pageScroller().scrollTop = 0;
       pageScroller().scrollLeft = 0;
       setActiveArt(null);
@@ -809,6 +854,25 @@
     return m[1] + (m[2] || "");
   }
 
+  /* ---------- opened from the study plan: set highlight, banner, ‹ กลับแผน ---------- */
+  function paintPlanSet() {
+    const bar = $("setBanner");
+    const back = $("btnBack");
+    const on = !!(planCtx && current && planCtx.bookId === current.book.id && planCtx.keys.size);
+    if (back) back.textContent = planCtx && planCtx.fromPlan ? "‹ กลับแผน" : "‹ เมนูหลัก";
+    if (!bar) return;
+    bar.hidden = !on;
+    if (!on) return;
+    const list = [...planCtx.keys].map((k) => toThai(k)).join(", ");
+    $("setBannerText").textContent = (planCtx.label ? planCtx.label + " · " : "") + "ม." + list;
+  }
+  function clearPlanSet() {
+    planCtx = planCtx ? { keys: new Set(), label: "", fromPlan: planCtx.fromPlan, bookId: planCtx.bookId } : null;
+    const page = $("page");
+    if (page) page.querySelectorAll(".artblock.in-set").forEach((el) => el.classList.remove("in-set"));
+    paintPlanSet();
+  }
+
   function renderPage(book) {
     const page = $("page");
     const parts = [];
@@ -877,6 +941,7 @@
           ? `<div class="pending-flag">${escapeHtml(b.pendingFlag)} <button type="button" class="pending-jump" data-jump="pending-amd11">ดูพระราชบัญญัติแก้ไข</button></div>`
           : "";
         const cls =
+          (planCtx && planCtx.bookId === book.id && planCtx.keys.has(b.key) ? " in-set" : "") +
           (marks.any ? " in-plan" : "") + (marks.plan ? " is-plan" : "") + (marks.exam && !marks.plan ? " is-exam" : "") + (marks.mine ? " is-mine" : "");
         const myBtn = b.pending
           ? ""
@@ -959,6 +1024,11 @@
     const el = document.getElementById(id);
     if (!el) return;
     el.scrollIntoView({ block: "start", behavior: "auto" });
+    const sc = pageScroller();
+    if (sc) {   // land with the heading fully visible and a little air above it (it used to sit ~24px under the top edge)
+      const d = el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 12 * (readerZoom || 1);
+      if (Math.abs(d) > 1) sc.scrollTop += d;
+    }
     if (highlight) {
       const art = blockById(current.book, id);
       if (art && art.type === "article") setActiveArt(art);
@@ -1288,10 +1358,10 @@
     const el = $("overviewMap");
     const sc = pageScroller();
     if (!el || !sc || el.hidden) return;
-    const z = readerZoom || 1;
+    const z = 1;   // laid out at the reference width; the 85% size is a scale of this layout
     const w = Math.max(240, (sc.clientWidth - 2) / z);
     el.style.width = w + "px";
-    el.style.minHeight = (sc.clientHeight / z) + "px";
+    el.style.minHeight = (sc.clientHeight / (readerZoom || 1)) + "px";   // after scaling it still fills one screen
     const layout = el.dataset.layout || "fit";
     const colW = layout === "scroll" ? 400 : 360;
     const cols = Math.max(1, Math.min(3, Math.floor(w / colW)));
@@ -1308,7 +1378,6 @@
   function relayoutOverview() {
     const el = $("overviewMap");
     if (!el || el.hidden) return;
-    if (pinchActive) { scheduleOverviewRelayout(); return; }   // never detach touch targets mid-gesture
     const stale = [...el.querySelectorAll(".ov-h")].some((h) => h.scrollHeight > h.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1);
     if (!stale) return;
     const anchor = readingAnchor();
@@ -1697,7 +1766,47 @@
     setBookHlList(bookHlList().filter((h) => h.id !== id));
     paintHighlights();
   }
+  // Highlights are stored as character offsets inside a มาตรา (never screen positions), so they sit on the same
+  // words at every size. The pen position is mapped to an offset with the browser's caret hit-test; if that answer is
+  // not on the line under the pen (some WebKit builds are off under a scaled/zoomed box) it is re-derived by measuring
+  // the characters themselves.
   function caretRangeAt(x, y) {
+    const r = caretRangeNative(x, y);
+    if (r && caretNearY(r, y)) return r;
+    return caretRangeByScan(x, y) || r;
+  }
+  function caretNearY(r, y) {
+    try {
+      const rc = r.getClientRects();
+      const rect = rc.length ? rc[0] : (r.startContainer.nodeType === 1 ? r.startContainer.getBoundingClientRect() : r.startContainer.parentElement.getBoundingClientRect());
+      return y >= rect.top - Math.max(8, rect.height * 0.5) && y <= rect.bottom + Math.max(8, rect.height * 0.5);
+    } catch (e) { return false; }
+  }
+  function caretRangeByScan(x, y) {
+    const hit = document.elementFromPoint(x, y);
+    const art = hit && hit.closest ? hit.closest(".artblock[data-art]") : null;
+    if (!art) return null;
+    let best = null, bestD = Infinity;
+    const rg = document.createRange();
+    for (const n of artTextNodes(art)) {
+      const s = n.nodeValue;
+      for (let i = 0; i < s.length; i++) {
+        rg.setStart(n, i); rg.setEnd(n, i + 1);
+        const rc = rg.getClientRects();
+        if (!rc.length) continue;
+        const c = rc[0];
+        const dy = y < c.top ? c.top - y : y > c.bottom ? y - c.bottom : 0;
+        const dx = x < c.left ? c.left - x : x > c.right ? x - c.right : 0;
+        const d = dy * 4 + dx;
+        if (d < bestD) { bestD = d; best = { n, i: x > (c.left + c.right) / 2 ? i + 1 : i }; }
+      }
+    }
+    if (!best) return null;
+    const out = document.createRange();
+    out.setStart(best.n, best.i); out.collapse(true);
+    return out;
+  }
+  function caretRangeNative(x, y) {
     if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y);
     if (document.caretPositionFromPoint) {
       const p = document.caretPositionFromPoint(x, y);
@@ -2084,7 +2193,7 @@
   function clampZoom(z) {
     z = Number(z);
     if (!Number.isFinite(z)) return 1;
-    return Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) * 100) / 100;
+    return z < 0.925 ? 0.85 : 1;
   }
   function loadZoom() {
     try { return clampZoom(localStorage.getItem(ZOOM_KEY) || 1); } catch (e) { return 1; }
@@ -2110,38 +2219,6 @@
       if (r.bottom > top + 1) { ans = mid; hi = mid - 1; } else lo = mid + 1;
     }
     return ans;
-  }
-  // Anchor on the exact point under the fingers (pinch focal point): the line of text/row there,
-  // how far through it (frac, fracX) and where it sits on screen (x, y from the scroller corner).
-  function pointAnchor(fx, fy) {
-    const scroller = pageScroller();
-    if (!scroller) return null;
-    const box = scroller.getBoundingClientRect();
-    const ov = $("overviewMap");
-    let nodes;
-    if (ov && !ov.hidden && ov.getBoundingClientRect().top < fy) {
-      nodes = anchorCandidates(ov, ".ov-top, .ov-hd, .ov-flow, .ov-row");
-    } else {
-      nodes = [];
-      for (const b of anchorCandidates($("page"), ".artblock")) {
-        const r = b.getBoundingClientRect();
-        if (r.bottom < box.top - 50) continue;
-        if (r.top > box.bottom + 50) break;
-        for (const c of b.children) if ((c.tagName === "P" || c.tagName === "DIV") && c.getBoundingClientRect().height > 0) nodes.push(c);
-      }
-    }
-    let el = null, best = Infinity;
-    for (const n of nodes) {
-      const r = n.getBoundingClientRect();
-      if (!r.height || r.bottom < box.top - 400 || r.top > box.bottom + 400) continue;
-      const d = fy >= r.top && fy <= r.bottom ? 0 : Math.min(Math.abs(fy - r.top), Math.abs(fy - r.bottom));
-      if (d < best) { best = d; el = n; if (d === 0) break; }
-    }
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    const cl = (v) => Math.max(0, Math.min(1, v));
-    return { el, hasPoint: true, frac: cl((fy - r.top) / r.height), fracX: cl((fx - r.left) / Math.max(1, r.width)),
-             y: fy - box.top, x: fx - box.left, artId: null, relY: 0, relX: 0 };
   }
   function readingAnchor() {
     const scroller = pageScroller();
@@ -2174,7 +2251,7 @@
     const r = el.getBoundingClientRect();
     const frac = r.height > 0 ? (top - r.top) / r.height : 0;
     const art = el.closest(".artblock");
-    return { el, artId: art ? art.id : null, frac, relY: r.top - top, relX: r.left - box.left };
+    return { el, artId: art ? art.id : null, frac, relY: r.top - top, relX: r.left - box.left, h: r.height };
   }
   function restoreAnchor(anchor) {
     if (!anchor) return;
@@ -2196,7 +2273,9 @@
       // the same line of the same paragraph goes back to the top edge
       scroller.scrollTop += (r.top + anchor.frac * r.height) - box.top;
     } else {
-      scroller.scrollTop += (r.top - box.top) - anchor.relY;
+      // the top edge sits in a gap above this line: keep the gap in proportion to the line's (scaled) height
+      const k = anchor.h > 0 && r.height > 0 ? r.height / anchor.h : 1;
+      scroller.scrollTop += (r.top - box.top) - anchor.relY * k;
     }
     if (anchor.relX != null) scroller.scrollLeft += (r.left - box.left) - anchor.relX;
   }
@@ -2222,30 +2301,32 @@
     if (out) out.disabled = readerZoom <= ZOOM_MIN + 0.001;
     if (inn) inn.disabled = readerZoom >= ZOOM_MAX - 0.001;
   }
+  // Zoom = the whole page + ภาพรวม box is scaled like an image (CSS transform). Text is laid out once, at the
+  // reference width, and never re-wrapped: line breaks are identical at 85% and 100%.
+  // transform does not change layout size, so the 15% of empty scroll height is cancelled with a negative margin.
+  function setScale(s) {
+    const box = $("magBox");
+    if (!box) return;
+    if (s === 1) {
+      box.style.transform = ""; box.style.transformOrigin = ""; box.style.marginBottom = "";
+      return;
+    }
+    box.style.transformOrigin = "50% 0";
+    box.style.transform = "scale(" + s + ")";
+    box.style.marginBottom = (-(1 - s) * box.offsetHeight) + "px";
+  }
   function applyZoom(z, opts) {
     opts = opts || {};
     const anchor = opts.anchor || (opts.keep !== false ? readingAnchor() : null);
     readerZoom = clampZoom(z);
-    const root = $("view-reader");
-    if (root) root.style.setProperty("--reader-zoom", String(readerZoom));
+    setScale(readerZoom);
     updateZoomChrome();
     fitOverviewHeight();
-    holdAnchor(anchor, !!opts.live);
-    if (!opts.live) {
-      try { localStorage.setItem(ZOOM_KEY, String(readerZoom)); } catch (e) {}
-    }
+    holdAnchor(anchor);
+    try { localStorage.setItem(ZOOM_KEY, String(readerZoom)); } catch (e) {}
   }
   function stepZoom(dir) {
-    const eps = 0.001;
-    let next = readerZoom;
-    if (dir > 0) {
-      next = ZOOM_STEPS.find((s) => s > readerZoom + eps);
-      if (next == null) next = ZOOM_MAX;
-    } else {
-      const lower = ZOOM_STEPS.filter((s) => s < readerZoom - eps);
-      next = lower.length ? lower[lower.length - 1] : ZOOM_MIN;
-    }
-    applyZoom(next);
+    applyZoom(dir > 0 ? ZOOM_MAX : ZOOM_MIN);
   }
   function applyWide(on, opts) {
     opts = opts || {};
@@ -2289,141 +2370,12 @@
     }
   }
 
-  // Two-finger pinch (reader and ภาพรวม). One controller, driven by real touch events with Safari's
-  // gesture events as a fallback. The anchor is the exact text line/row under the fingers, captured
-  // once at the start and re-applied synchronously on every step (and while the reflow settles after
-  // the fingers lift). Native scrolling and native page zoom are frozen for the duration, so only
-  // our own scroll position moves the content.
-  let pinchActive = false;
-  let anchorHoldUntil = 0;
-  function bindReaderPinch() {
-    if (bindReaderPinch._bound) return;
-    bindReaderPinch._bound = true;
-    let pinch = null;
-    let watchdog = 0;
-    let raf = 0, pending = null;
-    const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-    const mid = (a, b) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
-    const readerOn = () => { const v = $("view-reader"); return v && !v.hidden; };
-    const inStage = (x, y) => {
-      const sc = $("pageScroll");
-      if (!sc) return false;
-      const r = sc.getBoundingClientRect();
-      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-    };
-    // The scroll lock is only ever held while a pinch is alive, and always has a way out.
-    function release() {
-      pinch = null;
-      pending = null;
-      if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      clearInterval(watchdog); watchdog = 0;
-      const sc = $("pageScroll");
-      if (sc) sc.classList.remove("pinching");
-      pinchActive = false;
-    }
-    function begin(fx, fy, mode, d) {
-      const anchor = pointAnchor(fx, fy);
-      if (!anchor) return false;
-      pinch = { mode, startDist: d || 1, startZoom: readerZoom, anchor, lastTouch: Date.now(), fx, fy };
-      pinchActive = true;
-      const sc = $("pageScroll");
-      if (sc) sc.classList.add("pinching");        // overflow:hidden only: our code owns the scroll position during the pinch
-      clearInterval(watchdog);
-      watchdog = setInterval(() => { if (!pinch || Date.now() - pinch.lastTouch > 1200) release(); }, 400);   // lost touchend/cancel
-      return true;
-    }
-    function apply() {
-      raf = 0;
-      if (!pinch || !pending) return;
-      const { scale, fx, fy } = pending; pending = null;
-      const box = pageScroller().getBoundingClientRect();
-      pinch.anchor.y = fy - box.top;      // fingers moving also pan the content with them
-      pinch.anchor.x = fx - box.left;
-      applyZoom(pinch.startZoom * scale, { live: true, anchor: pinch.anchor });
-    }
-    function update(scale, fx, fy) {          // one layout pass per frame, however fast touchmove fires
-      if (!pinch) return;
-      pinch.lastTouch = Date.now();
-      pending = { scale, fx, fy };
-      if (!raf) raf = requestAnimationFrame(apply);
-    }
-    function finish() {
-      if (!pinch) return;
-      const anchor = pinch.anchor;
-      if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      if (pending) {
-        const box = pageScroller().getBoundingClientRect();
-        anchor.y = pending.fy - box.top; anchor.x = pending.fx - box.left;
-        applyZoom(pinch.startZoom * pending.scale, { live: true, anchor });
-        pending = null;
-      }
-      release();                               // unlock first: a finger that is still down scrolls natively
-      applyZoom(readerZoom, { anchor });       // saves the zoom and holds the anchor while layout settles
-      anchorHoldUntil = Date.now() + 750;
-    }
-    function onStart(e) {
-      if (!readerOn()) return;
-      const n = e.touches ? e.touches.length : 0;
-      if (n < 2) { anchorSeq++; anchorHoldUntil = 0; if (pinch || pinchActive) release(); return; }  // a fresh single touch can never inherit a lock
-      if (n !== 2) return;
-      if (pinch) release();                     // stale pinch from a lost end event
-      const a = e.touches[0], b = e.touches[1];
-      const d = dist(a, b);
-      const m = mid(a, b);
-      if (d < 16 || !inStage(m.x, m.y)) return;
-      begin(m.x, m.y, "touch", d);
-    }
-    // passive: never blocks scrolling. Single-finger moves cost one compare.
-    function onMove(e) {
-      if (!pinch) {
-        if (anchorHoldUntil) { anchorSeq++; anchorHoldUntil = 0; }   // user scrolls: stop re-pinning the old anchor
-        return;
-      }
-      if (pinch.mode !== "touch") return;
-      const n = e.touches ? e.touches.length : 0;
-      if (n !== 2) return;
-      const m = mid(e.touches[0], e.touches[1]);
-      update(dist(e.touches[0], e.touches[1]) / pinch.startDist, m.x, m.y);
-    }
-    function onEnd(e) {
-      const n = e.touches ? e.touches.length : 0;
-      if (pinch && pinch.mode === "touch" && (n < 2 || e.type === "touchcancel")) finish();
-      else if (n === 0 && pinchActive) release();
-    }
-    const P = { passive: true, capture: true };
-    document.addEventListener("touchstart", onStart, P);
-    document.addEventListener("touchmove", onMove, P);
-    document.addEventListener("touchend", onEnd, P);
-    document.addEventListener("touchcancel", onEnd, P);
-    document.addEventListener("visibilitychange", () => { if (document.hidden) release(); });
-    window.addEventListener("pagehide", release);
-    window.addEventListener("blur", release);
-    // Safari gesture events: block native page zoom; drive the zoom from them only if touch events are not arriving
-    document.addEventListener("gesturestart", (e) => {
-      if (!readerOn()) return;
-      e.preventDefault();
-      if (!pinch) {
-        const fx = e.clientX != null && e.clientX > 0 ? e.clientX : innerWidth / 2;
-        const fy = e.clientY != null && e.clientY > 0 ? e.clientY : innerHeight / 2;
-        if (inStage(fx, fy)) begin(fx, fy, "gesture", 1);
-      }
-    }, { passive: false, capture: true });
-    document.addEventListener("gesturechange", (e) => {
-      if (!readerOn()) return;
-      e.preventDefault();
-      if (!pinch) return;
-      if (pinch.mode === "touch") {
-        if (Date.now() - pinch.lastTouch < 150) return;
-        pinch.mode = "gesture";
-        pinch.startZoom = readerZoom / (e.scale || 1);
-      }
-      const fx = e.clientX > 0 ? e.clientX : pinch.fx, fy = e.clientY > 0 ? e.clientY : pinch.fy;
-      update(e.scale || 1, fx, fy);
-    }, { passive: false, capture: true });
-    document.addEventListener("gestureend", (e) => {
-      if (readerOn()) e.preventDefault();
-      if (pinch && pinch.mode === "gesture") finish();
-    }, { passive: false, capture: true });
+  // No pinch zoom in the reader: a two-finger pinch does nothing and the page does not move. Native page zoom is
+  // off through touch-action (pan-x pan-y); Safari's gesture events are cancelled too. No touch listeners at all,
+  // so scrolling stays fully native.
+  function bindNoPinch() {
+    const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+    ["gesturestart", "gesturechange", "gestureend"].forEach((n) => document.addEventListener(n, stop, { passive: false }));
   }
 
   /* ---------- goto / search ---------- */
@@ -2676,7 +2628,11 @@
   }
 
   /* ---------- events ---------- */
-  $("btnBack").addEventListener("click", () => navigate(readerBackPath(current && current.book)));
+  $("btnBack").addEventListener("click", () => {
+    if (planCtx && planCtx.fromPlan) { location.href = "../"; return; }   // ‹ กลับแผน
+    navigate(readerBackPath(current && current.book));
+  });
+  if ($("btnSetClear")) $("btnSetClear").addEventListener("click", clearPlanSet);
   $("shelfBack").addEventListener("click", () => navigate(shelfBackPath()));
   $("btnGoto").addEventListener("click", doGoto);
   $("gotoInput").addEventListener("keydown", (e) => {
@@ -2791,7 +2747,7 @@
       if (e.target === artOffer) hideArtOffer();
     });
   }
-  bindReaderPinch();
+  bindNoPinch();
   $("themeGroup").querySelectorAll("[data-theme]").forEach((b) => {
     b.addEventListener("click", () => applyTheme(b.dataset.theme));
   });
@@ -2810,6 +2766,10 @@
 
   applyTheme(localStorage.getItem(THEME_KEY) || "light");
   applyZoom(loadZoom(), { keep: false });
+  if (window.ResizeObserver && $("magBox")) {
+    // the box grows/shrinks (book loaded, ภาพรวม opened, fonts): keep the 85% size's margin in step
+    new ResizeObserver(() => { if (readerZoom !== 1) setScale(readerZoom); }).observe($("magBox"));
+  }
   applyWide(loadWide(), { keep: false });
 
   (async function boot() {

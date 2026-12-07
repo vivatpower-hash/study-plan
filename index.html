@@ -47,7 +47,10 @@ input[type=date]{font:inherit;padding:6px}
 /* v15-ipad */
 .slot{font-size:13px;font-weight:700;border-radius:8px;padding:3px 9px;margin:0 0 5px;display:inline-block}
 .slot.am{background:#fff1c9;color:#7a4b00}.slot.pm{background:#e3f0ff;color:#1f3a5f}.slot.wr{background:#e6f6ec;color:#1a6a3b}
-html{-webkit-text-size-adjust:100%}.task .txt{min-width:0}.si>span:last-child{min-width:0;overflow-wrap:anywhere}button,.si,nav button,.tag{touch-action:manipulation}
+html{-webkit-text-size-adjust:100%}.task .txt{min-width:0}.si>span:last-child{min-width:0;overflow-wrap:anywhere}
+.si{flex-wrap:wrap}.si>span:not(.ck){flex:1 1 12em;min-width:0;overflow-wrap:anywhere}
+.open-law{margin-left:auto;flex:0 0 auto;align-self:center;color:#0f2a4d;font-weight:800;font-size:.92em;line-height:1.2;text-decoration:none;background:#dfe8f5;padding:5px 12px;border-radius:999px;white-space:nowrap;border:2px solid #1f3a5f}
+.open-law:active{background:#c9d8ee}button,.si,nav button,.tag{touch-action:manipulation}
 @media (min-width:700px){
  body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
  header{padding-left:max(28px,env(safe-area-inset-left));padding-right:max(28px,env(safe-area-inset-right));padding-bottom:14px}
@@ -136,7 +139,22 @@ function secText(t){
 }
 const txt=(t,s)=>t.k===2?secText(t):(light(s)?t.l:t.f);
 const dateOf=t=>st.moved[t.id]||t.date;
-function siHTML(t,x,badge){const on=subOn(t,x.k);return `<div class="si ${on?'on':''}" data-id="${t.id}" data-k="${x.k}" onclick="ts(${t.id},'${x.k}',event)"><span class=ck>${on?'✓':'○'}</span>${badge?`<b class=kb>${'๑๒๓'[t.k-1]}</b>`:''}<span>${subFmt(x.x,t.k)}</span></div>`}
+// ===== เปิดตัวบท: ข้อย่อยท่องมาตรา (งาน ๒) -> ตัวบทที่มาตราแรกของเซต (ลิงก์ไป laws/#/เล่ม/มาตรา?arts=..&set=..&from=plan) =====
+const LAW_BOOK={'ป.พ.พ.':'ppp','ป.วิ.พ.':'pvp','ป.วิ.อ.':'pva','ป.อ.':'pao'};
+const LAW_CODE_RE=/ป\.วิ\.พ\.|ป\.วิ\.อ\.|ป\.พ\.พ\.|ป\.อ\./g;
+const LAW_KEY_RE=/\d+(?:\/\d+)?(?:ทวิ|ตรี|จัตวา|เบญจ|สัตต|อัฏฐ|นว|ทศ)?/g;
+function lawHref(t,x){if(t.k!==2)return '';const s=String(x.x||'');if(/^ออกบ่อย/.test(s))return '';
+  const m=s.match(/ม\.\s*\d/);if(!m)return '';
+  let reg=s.slice(m.index+2).replace(/\([^)]*\)/g,' ');reg=reg.split(/\s=\s|\s·\s|\s\+\s|ป\.(?:พ\.พ|วิ\.พ|วิ\.อ|อ)\./)[0];
+  const keys=[];for(const k of reg.match(LAW_KEY_RE)||[])if(!keys.includes(k))keys.push(k);if(!keys.length)return '';
+  let code=(s.slice(0,m.index).match(LAW_CODE_RE)||[]).pop();
+  if(!code){const raw=t.l||t.f||'',i=raw.indexOf(s.slice(0,16));code=((i>=0?raw.slice(0,i):raw).match(LAW_CODE_RE)||[]).pop()}
+  const book=LAW_BOOK[code];if(!book)return '';
+  const set=(s.match(/(เซต[^:]*):/)||[])[1]||(s.split(':')[0].length<40&&s.includes(':')?s.split(':')[0]:'');
+  const e=encodeURIComponent;
+  return 'laws/#/'+book+'/'+e(keys[0])+'?arts='+keys.map(e).join(',')+(set?'&set='+e(set):'')+'&from=plan'}
+function lawLink(t,x){const h=lawHref(t,x);return h?`<a class=open-law href="${h}" onclick="event.stopPropagation()">เปิดตัวบท ›</a>`:''}
+function siHTML(t,x,badge){const on=subOn(t,x.k);return `<div class="si ${on?'on':''}" data-id="${t.id}" data-k="${x.k}" onclick="ts(${t.id},'${x.k}',event)"><span class=ck>${on?'✓':'○'}</span>${badge?`<b class=kb>${'๑๒๓'[t.k-1]}</b>`:''}<span>${subFmt(x.x,t.k)}</span>${lawLink(t,x)}</div>`}
 const slotLbl=t=>t.k===2?'<div class="slot am">🌅 เช้า · ท่องตัวบทเรื่องของวัน</div>':t.k===1?'<div class="slot pm">🌤 บ่าย · เนื้อหา (ฟังติว · ถ้าไม่ฟังให้อ่าน)</div>':'<div class="slot wr">✍️ เขียนตอบ / ข้อสอบ</div>';
 function taskHTML(t,s){const done=st.done[t.id];
   const G=subsOf(t),all=G.flatMap(g=>g.items),nd=all.filter(x=>subOn(t,x.k)).length;

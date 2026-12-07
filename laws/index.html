@@ -98,6 +98,7 @@
           <button type="button" class="tb" data-theme="dark">มืด</button>
         </div>
       </div>
+      <div class="set-banner" id="setBanner" hidden><span id="setBannerText"></span><button type="button" id="btnSetClear" aria-label="เลิกไฮไลท์เซต">✕</button></div>
       <div class="hl-tray" id="hlTray" hidden>
         <span class="hl-hint">ใช้ Pencil ขีดทับตัวบท · นิ้วเลื่อนและหยิบได้ตามปกติ</span>
         <div class="hl-swatches" role="group" aria-label="สีไฮไลท์">
@@ -141,10 +142,12 @@
         </aside>
         <div class="stage" id="pageStage">
           <div class="page-scroll scrollable" id="pageScroll">
-            <div class="page-slot">
-              <div class="page" id="page"></div>
+            <div class="mag-box" id="magBox">
+              <div class="page-slot">
+                <div class="page" id="page"></div>
+              </div>
+              <section class="overview" id="overviewMap" hidden></section>
             </div>
-            <section class="overview" id="overviewMap" hidden></section>
           </div>
         </div>
       </div>

@@ -38,7 +38,7 @@ html,body{
   position:fixed;inset:0;width:100%;height:100%;
   overflow:hidden;
   overscroll-behavior:none;
-  touch-action:manipulation;
+  touch-action:pan-x pan-y;
   -webkit-text-size-adjust:100%;
   -webkit-font-smoothing:antialiased;
 }
@@ -210,18 +210,22 @@ button,.btn{
   touch-action:pan-x pan-y;
   display:flex;flex-direction:column;align-items:flex-start;
 }
+.mag-box{            /* holds the page + ภาพรวม: A−/A+ scales this one box (transform); the layout inside never changes */
+  display:flex;flex-direction:column;align-items:flex-start;
+  flex:0 0 auto;min-width:100%;width:max-content;min-height:100%;
+}
 .page-slot{
   display:flex;justify-content:center;
-  min-width:100%;min-height:100%;
+  min-width:100%;
   width:max-content;
-  flex:0 0 auto; /* keep full paper height so the page cannot paint over ภาพรวม */
+  flex:1 0 auto; /* keep full paper height so the page cannot paint over ภาพรวม; grows to fill a short page */
 }
 .page{
   background:var(--paper);color:var(--paper-ink);
   width:var(--page-base-width, 640px);
   max-width:none;
   height:auto;
-  min-height:calc(100% / var(--reader-zoom, 1));
+  min-height:100%;
   box-shadow:0 2px 10px #0002,0 0 0 1px #0001;
   padding:18px 28px 16px;
   overflow:visible;
@@ -230,7 +234,6 @@ button,.btn{
   font-weight:500;
   position:relative;
   box-sizing:border-box;
-  zoom:var(--reader-zoom, 1);
   transform:none;
   -webkit-text-size-adjust:100%;
   text-size-adjust:100%;
@@ -1482,7 +1485,7 @@ mark.hl-l{background:#DDD0F5}
 
 /* Layout: a normal vertically scrolling page. Width and column count come from JS (fitOverviewHeight)
    so it always fits the visible stage at every A−/A+ zoom; cards grow to their content, never overflow. */
-.overview{zoom:var(--reader-zoom, 1);overflow:hidden;padding:8px 12px calc(16px + var(--safe-bottom))}
+.overview{overflow:hidden;padding:8px 12px calc(16px + var(--safe-bottom))}
 .overview *{box-sizing:border-box}
 .ov-h,.ov-list,.ov-run,.ov-row,.ov-topic,.ov-hd,.ov-flow{min-width:0;max-width:100%}
 .ov-topic,.ov-hd .t,.ov-step{overflow-wrap:anywhere;word-break:normal}
@@ -1544,9 +1547,30 @@ mark.hl-l{background:#DDD0F5}
 
 /* pinch: our own handler owns zoom + scroll; native pan/zoom must not move content under the fingers */
 .page-scroll *{touch-action:pan-x pan-y}
-.page-scroll.pinching{overflow:hidden !important}
 
 /* search results: rows keep their natural height (flex used to squash them so wrapped snippets overlapped) */
 .hits{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .hits > .hit{flex:0 0 auto;width:100%;min-width:0;text-align:left}
 .hit .sn,.hit .wh,.hit .mn{overflow-wrap:anywhere;min-width:0}
+
+/* ===== opened from the study plan: the set's sections (no text is added to the page: highlight offsets never move) ===== */
+.set-banner{
+  display:flex;align-items:center;gap:8px;flex:none;
+  padding:7px 12px;background:#FFE08A;border:2px solid var(--navy);border-radius:10px;
+  color:#1a1408;font-weight:800;font-size:17px;line-height:1.4;
+}
+.set-banner[hidden]{display:none !important}
+.set-banner span{flex:1;min-width:0}
+.set-banner button{min-height:34px;min-width:38px;padding:2px 10px;border-radius:999px;background:#fff;color:var(--navy);font-weight:800}
+.artblock.in-set{
+  background:#FFE08A !important;
+  box-shadow:inset 6px 0 0 var(--navy);
+  outline:2px solid var(--navy);border-radius:8px;
+}
+.artblock.in-set.on{background:#FFD45C !important;outline-width:3px}
+.artblock.in-set .h::after{
+  content:"ในเซตนี้";display:inline-block;margin-left:.5em;padding:0 .55em;border-radius:999px;
+  background:var(--navy);color:#fff;font-size:.7em;font-weight:700;vertical-align:middle;
+}
+.dark .artblock.in-set{background:#5a4a14 !important}
+.sepia .artblock.in-set{background:#f0d98a !important}
