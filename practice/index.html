@@ -87,6 +87,10 @@
       <div class="tools">
         <button class="tool on" data-tool="pen" data-w="0.5">ปากกา ๐.๕</button>
         <button class="tool" data-tool="pen" data-w="0.7">ปากกา ๐.๗</button>
+        <div class="ink-colors" id="inkColors" role="radiogroup" aria-label="สีปากกา">
+          <button type="button" class="ink-swatch on" data-color="#1b2433" aria-label="ดำ" title="ดำ"></button>
+          <button type="button" class="ink-swatch" data-color="#1238B0" aria-label="น้ำเงิน" title="น้ำเงิน"></button>
+        </div>
         <button class="tool" data-tool="eraser">ยางลบ</button>
         <button class="tool" id="undoBtn">↶ ย้อน</button>
         <div class="pages" id="pages"></div>
@@ -104,7 +108,7 @@
         </div>
       </div>
       <div class="pracbar">
-        <div class="hint" id="pracHint">เขียนด้วย Pencil · โน้ตโจทย์สีน้ำเงิน · นิ้วเลื่อนหน้า</div>
+        <div class="hint" id="pracHint">เขียนด้วย Pencil · โน้ตได้บนโจทย์ · นิ้วเลื่อนหน้า</div>
         <button class="pill yel big" id="revealBtn" disabled>🔒 กดดูธง (หลังหยุดเวลา)</button>
         <button class="pill green big" id="finishBtn" hidden>✓ บันทึกว่าทำแล้ว</button>
       </div>

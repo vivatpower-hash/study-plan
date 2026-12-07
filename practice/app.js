@@ -197,12 +197,37 @@ async function appendImages(box, q, want) {
 /* =====================================================================
    PRACTICE
    ===================================================================== */
-const P = { q: null, ink: null, qink: null, notes: { strokes: [], paperW: 0 }, lastInk: 'paper', pages: [], cur: 0, t: null, tab: 'q', revealed: false, fold: false, split: 'third', liveSplit: false, saveT: 0 };
+const P = { q: null, ink: null, qink: null, notes: { strokes: [], paperW: 0 }, lastInk: 'paper', penColor: '#1b2433', penWidth: 0.5, pages: [], cur: 0, t: null, tab: 'q', revealed: false, fold: false, split: 'third', liveSplit: false, saveT: 0 };
+const PEN_COLOR_KEY = 'practice-pen-color';
+function loadPenColor() {
+  try {
+    const v = localStorage.getItem(PEN_COLOR_KEY);
+    if (v === '#1238B0' || v === (window.PEN_BLUE || window.PEN_COLOR)) return window.PEN_BLUE || '#1238B0';
+  } catch (e) {}
+  return window.PEN_BLACK || '#1b2433';
+}
+function savePenColor(c) {
+  try { localStorage.setItem(PEN_COLOR_KEY, c); } catch (e) {}
+}
+function setPenColor(c, persist) {
+  const blue = window.PEN_BLUE || window.PEN_COLOR || '#1238B0';
+  P.penColor = (c === blue) ? blue : (window.PEN_BLACK || '#1b2433');
+  const style = { color: P.penColor };
+  if (P.ink) P.ink.setTool(style);
+  if (P.qink) P.qink.setTool(style);
+  document.querySelectorAll('#inkColors .ink-swatch').forEach(b => {
+    b.classList.toggle('on', b.dataset.color === P.penColor);
+  });
+  if (persist !== false) savePenColor(P.penColor);
+}
+
 function ink() {
   if (P.ink) return P.ink;
   const paper = $('paper');
   P.ink = new InkSurface(paper, $('inkCommitted'), $('inkLive'));
-  P.ink.setTool({ tool: 'pen', width: 0.5 });
+  P.penColor = loadPenColor();
+  P.ink.setTool({ tool: 'pen', width: 0.5, color: P.penColor });
+  setPenColor(P.penColor, false);
   P.ink.onChange = () => {
     P.pages[P.cur] = { strokes: P.ink.getStrokes().slice(), paperW: P.ink.paperW };
     P.lastInk = 'paper';
@@ -229,7 +254,11 @@ function qink() {
   const inner = $('qInner'), live = $('qInkLive'), body = $('qBody');
   P.qink = new InkSurface(inner, $('qInkCommitted'), live, {
     mode: 'notes', stack: body, contentEl: $('qText'), hitEl: inner,
-    color: window.NOTES_COLOR, width: window.NOTES_WIDTH,
+  });
+  P.qink.setTool({
+    tool: (P.ink && P.ink.tool) || 'pen',
+    color: P.penColor || loadPenColor(),
+    width: P.penWidth || 0.5,
   });
   P.qink.onChange = () => {
     P.notes = { strokes: P.qink.getStrokes().slice(), paperW: P.qink.paperW };
@@ -338,9 +367,17 @@ document.querySelectorAll('.tools .tool[data-tool]').forEach(b => b.onclick = ()
   document.querySelectorAll('.tools .tool[data-tool]').forEach(x => x.classList.remove('on'));
   b.classList.add('on');
   const tool = { tool: b.dataset.tool, width: b.dataset.w ? Number(b.dataset.w) : undefined };
+  if (tool.tool !== 'eraser') {
+    tool.color = P.penColor || loadPenColor();
+    if (tool.width) P.penWidth = tool.width;
+  }
   ink().setTool(tool);
   qink().setTool(tool);
 });
+document.querySelectorAll('#inkColors .ink-swatch').forEach(b => {
+  b.onclick = () => setPenColor(b.dataset.color);
+});
+setPenColor(loadPenColor(), false);
 $('undoBtn').onclick = () => {
   const s = P.lastInk === 'notes' ? qink() : ink();
   s.undo();
@@ -390,7 +427,7 @@ function renderPracBar() {
   const stopped = P.t.state === 'stopped';
   const hint = $('pracHint');
   if (stopped) { const r = resultText(); hint.className = 'res ' + r.cls; hint.textContent = r.s; }
-  else { hint.className = 'hint'; hint.textContent = 'เขียนด้วย Pencil · โน้ตโจทย์สีน้ำเงิน · นิ้วเลื่อนหน้า'; }
+  else { hint.className = 'hint'; hint.textContent = 'เขียนด้วย Pencil · โน้ตได้บนโจทย์ · นิ้วเลื่อนหน้า'; }
   const rb = $('revealBtn');
   rb.disabled = !stopped;
   rb.textContent = stopped ? (P.tab === 'f' && !P.fold ? '📄 ดูโจทย์' : '🏳 ดูธง') : '🔒 กดดูธง (หลังหยุดเวลา)';
@@ -957,5 +994,5 @@ $('importFile').onchange = async e => {
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
-window.__app = { P, S, C, loadAll, openPractice, applyQSplit, snapQSplit, splitLimits, cycleSplit, addPage, MAX_PAGES, qink, snapshotNotes, loadNotes };
+window.__app = { P, S, C, loadAll, openPractice, applyQSplit, snapQSplit, splitLimits, cycleSplit, addPage, MAX_PAGES, qink, snapshotNotes, loadNotes, setPenColor, loadPenColor };
 })();

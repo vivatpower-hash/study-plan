@@ -40,7 +40,10 @@ function cssWidth(base, pressure) {
   return base * (0.4 + 0.9 * p);
 }
 
-const NOTES_COLOR = '#1238B0';
+const PEN_BLACK = '#1b2433';
+const PEN_BLUE = '#1238B0'; // exam-style ballpoint, chosen from the toolbar swatch
+const PEN_COLOR = PEN_BLUE;
+const NOTES_COLOR = PEN_BLUE;
 const NOTES_WIDTH = 2.3;
 
 class InkSurface {
@@ -65,10 +68,10 @@ class InkSurface {
     this.contentH = 1;
     this.dpr = 1;
     this.tool = 'pen';
-    this.noteColor = opts.color || NOTES_COLOR;
-    this.noteWidth = opts.width || NOTES_WIDTH;
-    this.color = this.mode === 'notes' ? this.noteColor : '#1b2433';
-    this.width = this.mode === 'notes' ? this.noteWidth : 1.7; // 0.5 mm-ish
+    this.noteColor = opts.color || null;
+    this.noteWidth = opts.width || null;
+    this.color = opts.color || PEN_BLACK;
+    this.width = (opts.width === 0.7 || opts.width === 2.5) ? 2.5 : (opts.width || 1.7);
     this.onChange = null;
     this.onSwipe = null;
     this._touch = null;
@@ -95,16 +98,10 @@ class InkSurface {
 
   setTool({ tool, color, width }) {
     if (tool) this.tool = tool;
-    if (this.mode === 'notes') {
-      if (this.tool !== 'eraser') {
-        this.tool = 'pen';
-        this.color = this.noteColor;
-        this.width = this.noteWidth;
-      }
-      return;
-    }
     if (color) this.color = color;
-    if (width) this.width = width === 0.7 ? 2.5 : 1.7;
+    if (width === 0.7 || width === 2.5) this.width = 2.5;
+    else if (width === 0.5 || width === 1.7) this.width = 1.7;
+    else if (width) this.width = width;
   }
 
   setStrokes(strokes, paperW) {
@@ -516,5 +513,8 @@ window.InkSurface = InkSurface;
 window.InkMetrics = InkMetrics;
 window.LINE = LINE;
 window.A4_RATIO = A4_RATIO;
+window.PEN_BLACK = PEN_BLACK;
+window.PEN_BLUE = PEN_BLUE;
+window.PEN_COLOR = PEN_COLOR;
 window.NOTES_COLOR = NOTES_COLOR;
 window.NOTES_WIDTH = NOTES_WIDTH;

@@ -136,6 +136,11 @@ button:disabled{opacity:.55;cursor:default}
 .tools{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;background:#FFFBF6;border-bottom:1.5px solid var(--line);overflow-x:auto}
 .tool{min-height:40px;padding:4px 14px;border-radius:999px;background:#fff;border:1.5px solid var(--line);font-weight:700;font-size:15px;white-space:nowrap}
 .tool.on{background:var(--blue);border-color:#B9DCF7;color:var(--blue-d)}
+.ink-colors{display:flex;align-items:center;gap:6px;flex:none;margin:0 2px}
+.ink-swatch{width:32px;height:32px;border-radius:99px;padding:0;flex:none;border:2px solid #C9B8A4;box-shadow:inset 0 0 0 2px #fff;cursor:pointer}
+.ink-swatch[data-color="#1b2433"]{background:#1b2433}
+.ink-swatch[data-color="#1238B0"]{background:#1238B0}
+.ink-swatch.on{border-color:#2A3344;box-shadow:inset 0 0 0 2px #fff,0 0 0 2px #2A3344}
 .pages{margin-left:auto;display:flex;gap:6px;align-items:center}
 .pages button{min-width:38px;height:38px;border-radius:12px;background:#fff;border:1.5px solid var(--line);font-weight:800}
 .pages button.on{background:var(--lav);border-color:#D6C5F0;color:var(--lav-d)}

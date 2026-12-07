@@ -2,7 +2,7 @@
    App shell: network-first with cache fallback (offline).
    Tesseract worker/core/Thai model: cache-first, cached on first OCR use.
    This site ships NO exam questions or answer keys; user data lives in IndexedDB. */
-const VERSION = 'practice-v1-12072248';
+const VERSION = 'practice-v1-12080030';
 const CACHE = 'practice-app-' + VERSION;
 const VENDOR = 'practice-ocr-v1';
 const CORE = [
