@@ -102,7 +102,7 @@ button:disabled{opacity:.55;cursor:default}
 /* practice: question on top, paper below, in every orientation */
 .prac{flex:1;min-height:0;display:flex;flex-direction:column;gap:0}
 .qpane{position:relative;flex:none;width:auto;max-width:none;height:33.333%;background:var(--q);
-  border-right:0;border-bottom:0;display:flex;flex-direction:column;min-height:0}
+  border-right:0;border-bottom:0;display:flex;flex-direction:column;min-height:0;overflow:hidden;z-index:1}
 .qhead{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px 6px 14px}
 .tabs{display:flex;gap:6px;flex:1}
 .tabs button{min-height:38px;padding:4px 16px;border-radius:999px;font-weight:800;font-size:15px;background:#fff8;color:#7A6A30}
@@ -124,10 +124,11 @@ button:disabled{opacity:.55;cursor:default}
 .qpane.split-min{height:54px}
 .qpane.split-min .qbody{display:none}
 .writer{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
-.split-handle{flex:none;height:28px;display:flex;align-items:center;justify-content:center;
+.split-handle{flex:none;height:28px;display:flex;align-items:center;justify-content:center;position:relative;
   background:#F7EFD8;border-top:1.5px solid #E8D59A;border-bottom:1.5px solid var(--line);
-  cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;z-index:4}
-.split-handle i{width:52px;height:5px;border-radius:99px;background:#A68B55;display:block;pointer-events:none}
+  cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:8}
+.split-handle::before{content:"";position:absolute;left:0;right:0;top:-14px;bottom:-14px}
+.split-handle i{width:52px;height:5px;border-radius:99px;background:#A68B55;display:block;pointer-events:none;position:relative;z-index:1}
 .tools{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;background:#FFFBF6;border-bottom:1.5px solid var(--line);overflow-x:auto}
 .tool{min-height:40px;padding:4px 14px;border-radius:999px;background:#fff;border:1.5px solid var(--line);font-weight:700;font-size:15px;white-space:nowrap}
 .tool.on{background:var(--blue);border-color:#B9DCF7;color:var(--blue-d)}
@@ -144,6 +145,12 @@ button:disabled{opacity:.55;cursor:default}
 .paper-bg{position:absolute;left:0;top:0;width:100%;min-height:100%;pointer-events:none;z-index:0;background-color:var(--paper);
   background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 35px,var(--paper-line) 35px,var(--paper-line) 36px);
   background-position:0 8px}
+.paper-end{position:absolute;left:0;right:0;z-index:4;display:flex;flex-direction:column;align-items:center;gap:8px;
+  padding:12px 16px 28px;background:linear-gradient(to bottom,transparent 0,var(--paper) 14px,var(--paper) 100%);pointer-events:none}
+.paper-edge{width:100%;height:0;border-top:2px dashed #C9B8A4;margin-bottom:4px}
+.paper-end-msg{font-size:15px;font-weight:800;color:#6B5A40;text-align:center}
+.paper-end .pill{pointer-events:auto;min-height:42px}
+.pages button.add[disabled]{opacity:.35;cursor:default}
 .pracbar{flex:none;display:flex;align-items:center;gap:12px;padding:8px 14px calc(8px + var(--safe-bot));background:var(--head);border-top:1.5px solid var(--line)}
 .pracbar .hint{flex:1;font-size:13.5px;color:var(--muted);font-weight:600}
 .pracbar .res{flex:1;font-weight:800}

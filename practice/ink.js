@@ -3,6 +3,8 @@
    undo/redo/load/resize — never per pointer point. */
 const LINE = 36;
 const LINE_PAD = 8;
+const A4_RATIO = 297 / 210; // 297mm / 210mm
+const PAGE_END_H = 88;      // footer below the A4 edge
 
 const InkMetrics = {
   frameTimes: [],
@@ -52,6 +54,7 @@ class InkSurface {
     this.raf = 0;
     this.rect = null;
     this.paperW = 1;
+    this.pageH = 1;
     this.contentH = 1;
     this.dpr = 1;
     this.tool = 'pen';
@@ -74,6 +77,10 @@ class InkSurface {
     live.addEventListener('pointerup', this._onUp, t);
     live.addEventListener('pointercancel', this._onCancel, t);
     live.addEventListener('lostpointercapture', this._onCancel, t);
+    // iOS + touch-action:none: keep the finger-scroll from being cancelled
+    live.addEventListener('touchmove', (e) => {
+      if (this.drawing || this._touch) e.preventDefault();
+    }, { capture: true, passive: false });
   }
 
   setTool({ tool, color, width }) {
@@ -119,23 +126,30 @@ class InkSurface {
 
   _measure() {
     const rawW = Math.max(1, this.paper.clientWidth);
-    const visH = Math.max(1, this.paper.clientHeight);
     this.dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-    this.rect = this.liveEl.getBoundingClientRect();
     // Ignore 1px scrollbar/rounding jitter so a height-only split change never rescales ink.
     const w = (this.paperW > 1 && Math.abs(rawW - this.paperW) <= 1) ? this.paperW : rawW;
-    let maxY = visH;
     const scaleX = w / (this.paperW || w);
+    this.pageH = Math.round(w * A4_RATIO);
+    let inkBottom = 0;
     for (const s of this.strokes) {
       for (const p of s.points) {
         const y = p.y * (s.paperW ? (w / s.paperW) : scaleX);
-        if (y + 40 > maxY) maxY = y + 40;
+        if (y > inkBottom) inkBottom = y;
       }
     }
     this.paperW = w;
-    this.contentH = maxY;
+    // Fixed A4 sheet + footer. Taller legacy drafts stay fully scrollable (ink is never cropped).
+    this.contentH = Math.max(this.pageH + PAGE_END_H, Math.ceil(inkBottom + 24));
     const bg = this.paper.querySelector('.paper-bg');
-    if (bg) bg.style.height = maxY + 'px';
+    if (bg) bg.style.height = this.contentH + 'px';
+    this._syncEnd();
+  }
+
+  _syncEnd() {
+    const end = this.paper.querySelector('.paper-end') || document.getElementById('paperEnd');
+    if (!end) return;
+    end.style.top = this.pageH + 'px';
   }
 
   _sizeCanvas(el) {
@@ -161,25 +175,45 @@ class InkSurface {
   }
 
   _pt(e) {
-    const r = this.rect || this.liveEl.getBoundingClientRect();
-    const scroll = this.stack.scrollTop || 0;
+    // Use the visible paper-stack viewport, then add scrollTop.
+    // Do NOT use the canvas rect: it already moves with scroll, which would double-count.
+    const r = this.stack.getBoundingClientRect();
     return {
       x: e.clientX - r.left,
-      y: e.clientY - r.top + scroll,
+      y: e.clientY - r.top + (this.stack.scrollTop || 0),
       p: (e.pressure == null ? 0.5 : e.pressure),
     };
+  }
+
+  // Clip new ink at the A4 edge. Stop the polyline there — do not smear along the edge.
+  _pushPt(pt) {
+    if (!this.current) return;
+    const maxY = this.pageH;
+    const pts = this.current.points;
+    let y = pt.y;
+    if (y > maxY) {
+      if (pts.length && pts[pts.length - 1].y >= maxY) return;
+      y = maxY;
+    } else if (y < 0) {
+      if (pts.length && pts[pts.length - 1].y <= 0) return;
+      y = 0;
+    }
+    pts.push({ x: pt.x, y, p: pt.p });
   }
 
   _onDown(e) {
     if (e.pointerType !== 'pen') {
       if (e.pointerType === 'touch' || e.pointerType === 'mouse') {
+        e.preventDefault();
+        try { this.liveEl.setPointerCapture(e.pointerId); } catch (err) {}
         this._touch = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: this.stack.scrollTop, t: e.timeStamp };
       }
       return;
     }
     e.preventDefault();
     try { this.liveEl.setPointerCapture(e.pointerId); } catch (err) {}
-    this.rect = this.liveEl.getBoundingClientRect();
+    const start = this._pt(e);
+    if (start.y > this.pageH) return; // started past the A4 edge (footer) — no ink
     this.drawing = true;
     this.predicted = [];
     this.redoStack = [];
@@ -188,8 +222,9 @@ class InkSurface {
       color: this.color,
       width: this.width,
       paperW: this.paperW,
-      points: [this._pt(e)],
+      points: [],
     };
+    this._pushPt(start);
     InkMetrics.start();
     this._schedule();
   }
@@ -197,6 +232,7 @@ class InkSurface {
   _onMove(e) {
     if (!this.drawing) {
       if (this._touch && this._touch.id === e.pointerId && e.pointerType !== 'pen') {
+        e.preventDefault();
         const dy = this._touch.y - e.clientY;
         this.stack.scrollTop = this._touch.sx + dy;
       }
@@ -207,9 +243,14 @@ class InkSurface {
     InkMetrics.pointerMoves++;
     const evs = (typeof e.getCoalescedEvents === 'function' && e.getCoalescedEvents().length)
       ? e.getCoalescedEvents() : [e];
-    for (const ev of evs) this.current.points.push(this._pt(ev));
+    for (const ev of evs) this._pushPt(this._pt(ev));
     if (typeof e.getPredictedEvents === 'function') {
-      this.predicted = e.getPredictedEvents().map(ev => this._pt(ev));
+      this.predicted = e.getPredictedEvents().map(ev => {
+        const pt = this._pt(ev);
+        if (pt.y > this.pageH) pt.y = this.pageH;
+        if (pt.y < 0) pt.y = 0;
+        return pt;
+      });
     } else {
       this.predicted = [];
     }
@@ -444,3 +485,4 @@ class InkSurface {
 window.InkSurface = InkSurface;
 window.InkMetrics = InkMetrics;
 window.LINE = LINE;
+window.A4_RATIO = A4_RATIO;

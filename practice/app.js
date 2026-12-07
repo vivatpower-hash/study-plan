@@ -251,16 +251,41 @@ function loadPage(i) {
   $('paperStack').scrollTop = 0;
   renderPages(); updateUndo();
 }
+const MAX_PAGES = 3;
+function canAddPage() { return P.pages.length < MAX_PAGES; }
+function addPage() {
+  if (!canAddPage()) return;
+  P.pages.push({ strokes: [] });
+  loadPage(P.pages.length - 1);
+  queueSaveDraft();
+}
+function syncPaperEnd() {
+  const msg = $('paperEndMsg'), btn = $('paperEndAdd');
+  if (!msg) return;
+  if (P.pages.length >= MAX_PAGES) {
+    msg.textContent = 'หน้าสุดท้าย (' + th(MAX_PAGES) + '/' + th(MAX_PAGES) + ')';
+    if (btn) btn.hidden = true;
+  } else {
+    msg.textContent = 'หมดหน้า · กด + เพื่อขึ้นหน้าใหม่';
+    if (btn) btn.hidden = false;
+  }
+}
 function renderPages() {
   const box = $('pages'); box.innerHTML = '<span class="lbl">หน้า</span>';
   P.pages.forEach((_, i) => {
     const b = document.createElement('button'); b.textContent = th(i + 1);
     b.className = i === P.cur ? 'on' : ''; b.onclick = () => loadPage(i); box.appendChild(b);
   });
-  const add = document.createElement('button'); add.className = 'add'; add.textContent = '+';
-  add.onclick = () => { P.pages.push({ strokes: [] }); loadPage(P.pages.length - 1); queueSaveDraft(); };
-  box.appendChild(add);
+  if (canAddPage()) {
+    const add = document.createElement('button'); add.className = 'add'; add.textContent = '+';
+    add.onclick = addPage; box.appendChild(add);
+  } else {
+    const add = document.createElement('button'); add.className = 'add'; add.textContent = '+';
+    add.disabled = true; add.title = 'ข้อละไม่เกิน ๓ หน้า'; box.appendChild(add);
+  }
+  syncPaperEnd();
 }
+if ($('paperEndAdd')) $('paperEndAdd').onclick = addPage;
 document.querySelectorAll('.tools .tool[data-tool]').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tools .tool[data-tool]').forEach(x => x.classList.remove('on'));
   b.classList.add('on');
@@ -328,7 +353,7 @@ document.querySelectorAll('#qTabs button').forEach(b => b.onclick = () => {
   P.tab = b.dataset.t; if (P.tab === 'f') P.revealed = true;
   renderPane(); renderPracBar();
 });
-$('qFold').onclick = () => { applyQSplit(P.split === 'collapsed' ? 'third' : 'collapsed'); };
+$('qFold').onclick = () => { applyQSplit(P.split === 'full' ? 'third' : P.split === 'third' ? 'collapsed' : 'third'); };
 $('qRail').onclick = () => { applyQSplit('third'); };
 
 /* —— question/paper split: 3 snap points, live CSS height, ink.resize on snap —— */
@@ -368,12 +393,13 @@ function resizeInkKeepScroll() {
   const top = stack ? stack.scrollTop : 0;
   if (P.ink) P.ink.resize();
   if (stack) stack.scrollTop = top;
+  syncPaperEnd();
 }
 
-function setPaneHeight(px, live) {
+function setPaneHeight(px, live, lim) {
   const pane = $('qpane');
   if (!pane) return;
-  const lim = splitLimits();
+  lim = lim || splitLimits();
   px = Math.max(lim.collapsed, Math.min(lim.max, px));
   const isMin = px <= lim.collapsed + 8;
   pane.classList.toggle('split-min', isMin);
@@ -385,43 +411,87 @@ function applyQSplit(name) {
   const lim = splitLimits();
   const px = name === 'collapsed' ? lim.collapsed : name === 'full' ? lim.full : lim.third;
   P.split = name === 'full' || name === 'collapsed' ? name : 'third';
-  setPaneHeight(px, false);
+  setPaneHeight(px, false, lim);
 }
 
-function snapQSplit(px) {
-  const lim = splitLimits();
-  const pts = [['collapsed', lim.collapsed], ['third', lim.third], ['full', lim.full]];
-  let best = pts[0];
-  for (const p of pts) if (Math.abs(p[1] - px) < Math.abs(best[1] - px)) best = p;
-  applyQSplit(best[0]);
+function cycleSplit() {
+  applyQSplit(P.split === 'third' ? 'full' : P.split === 'full' ? 'collapsed' : 'third');
+}
+
+function snapQSplit(px, drag) {
+  const lim = (drag && drag.lim) || splitLimits();
+  const order = ['collapsed', 'third', 'full'];
+  const hs = [lim.collapsed, lim.third, lim.full];
+  const start = drag && order.includes(drag.startSplit) ? drag.startSplit : P.split;
+  const si = Math.max(0, order.indexOf(start));
+  const FLICK = 550; // px/s, finger up (vy < 0) shrinks the question pane
+  const travel = drag ? Math.abs(px - drag.h0) : 0;
+  // Only a SHORT flick steps one snap. A long drag (full→collapsed in one go) uses nearest.
+  if (drag && Math.abs(drag.vy) >= FLICK && travel < 160) {
+    const dir = drag.vy < 0 ? -1 : 1;
+    applyQSplit(order[Math.max(0, Math.min(2, si + dir))]);
+    return;
+  }
+  let bestI = 0, bestD = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const ad = Math.abs(hs[i] - px);
+    if (ad < bestD) { bestD = ad; bestI = i; }
+  }
+  applyQSplit(order[bestI]);
 }
 
 (function initSplit() {
   const h = $('splitHandle');
   if (!h) return;
   let drag = null;
-  h.addEventListener('pointerdown', e => {
+
+  function onDown(e) {
     if (e.pointerType === 'pen') return;          // Pencil writes only on the paper
     if (e.pointerType !== 'touch' && e.pointerType !== 'mouse') return;
-    if (P.ink && P.ink.drawing) return;           // ignore handle mid-stroke
+    if (P.ink && P.ink.drawing) return;
+    if (!h.contains(e.target) && e.target !== h) return;
     e.preventDefault();
     try { h.setPointerCapture(e.pointerId); } catch (err) {}
+    const lim = splitLimits(); // cache now; do not remeasure (and shrink the pane) mid-drag
     P.liveSplit = true;
-    drag = { id: e.pointerId, y0: e.clientY, h0: $('qpane').getBoundingClientRect().height };
-  });
-  h.addEventListener('pointermove', e => {
+    const body = $('qBody');
+    if (body) body.style.pointerEvents = 'none'; // stop qbody scroll from stealing the finger on iOS
+    drag = {
+      id: e.pointerId, y0: e.clientY, h0: $('qpane').getBoundingClientRect().height,
+      t0: e.timeStamp || Date.now(), lastY: e.clientY, lastT: e.timeStamp || Date.now(),
+      vy: 0, lim, startSplit: P.split, moved: false
+    };
+  }
+  function onMove(e) {
     if (!drag || e.pointerId !== drag.id) return;
-    setPaneHeight(drag.h0 + (e.clientY - drag.y0), true); // CSS height only
-  });
-  const end = e => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const now = $('qpane').getBoundingClientRect().height;
+    e.preventDefault();
+    const now = e.timeStamp || Date.now();
+    const dt = Math.max(1, now - drag.lastT);
+    drag.vy = (e.clientY - drag.lastY) / dt * 1000;
+    drag.lastY = e.clientY;
+    drag.lastT = now;
+    if (Math.abs(e.clientY - drag.y0) > 8) drag.moved = true;
+    // live CSS height only — never call ink.resize or neededQuestionHeight here
+    setPaneHeight(drag.h0 + (e.clientY - drag.y0), true, drag.lim);
+  }
+  function onEnd(e) {
+    if (!drag || (e.pointerId != null && e.pointerId !== drag.id)) return;
+    const d = drag;
     drag = null;
     P.liveSplit = false;
-    snapQSplit(now); // ink.resize() once, on snap
-  };
-  h.addEventListener('pointerup', end);
-  h.addEventListener('pointercancel', end);
+    const body = $('qBody');
+    if (body) body.style.pointerEvents = '';
+    const nowH = $('qpane').getBoundingClientRect().height;
+    const elapsed = (e.timeStamp || Date.now()) - d.t0;
+    if (!d.moved && elapsed < 450) { cycleSplit(); return; }
+    snapQSplit(nowH, d); // ink.resize() once, on snap
+  }
+
+  h.addEventListener('pointerdown', onDown);
+  // document capture: iOS often drops setPointerCapture once the finger leaves the handle into the scrolling question
+  document.addEventListener('pointermove', onMove, { capture: true, passive: false });
+  document.addEventListener('pointerup', onEnd, { capture: true });
+  document.addEventListener('pointercancel', onEnd, { capture: true });
   window.addEventListener('resize', () => {
     if (!$('vPrac').classList.contains('on') || P.liveSplit) return;
     applyQSplit(P.split || 'third');
@@ -812,5 +882,5 @@ $('importFile').onchange = async e => {
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
-window.__app = { P, S, C, loadAll, openPractice, applyQSplit, snapQSplit, splitLimits };
+window.__app = { P, S, C, loadAll, openPractice, applyQSplit, snapQSplit, splitLimits, cycleSplit, addPage, MAX_PAGES };
 })();
