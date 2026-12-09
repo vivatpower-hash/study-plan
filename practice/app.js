@@ -654,7 +654,7 @@ async function renderPane() {
   }
   if (P.tab === 's') {
     const w = document.createElement('div'); w.className = 'sumwrap';
-    w.innerHTML = q.link ? '<div class="pane-blk l"><h3>ข้อสรุป <small>· ประเด็น → มาตราที่ธงใช้ → ข้อเท็จจริง → สรุป</small></h3>' + chainHTML(q.link) + '</div>'
+    w.innerHTML = q.link ? '<div class="pane-blk l"><h3>' + (q.link.sections && q.link.sections.length ? 'มาตราที่ธงใช้' : 'ข้อสรุป <small>· ประเด็น → มาตราที่ธงใช้ → ข้อเท็จจริง → สรุป</small>') + '</h3>' + chainHTML(q.link) + '</div>'
       : '<div class="lockbox">ข้อนี้ยังไม่มีข้อสรุป</div>';
     dest.appendChild(w);
     if (P.split) requestAnimationFrame(() => applyQSplit(P.split));
@@ -1151,6 +1151,9 @@ $('tsDoneBtn').onclick = async () => {
   renderPracBar(); toast(d ? 'บันทึกว่าทำแล้ว ✓' : 'ยกเลิกเครื่องหมายทำแล้ว');
 };
 function chainHTML(link) {
+  if (link.sections && link.sections.length) {
+    return link.sections.map(s => '<div class="issue secline"><div class="it">' + esc(s) + '</div></div>').join('');
+  }
   let h = '';
   (link.issues || []).forEach(is => {
     h += '<div class="issue"><div class="it">' + esc(is.title) + '</div><div class="chain">';

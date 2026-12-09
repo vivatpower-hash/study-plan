@@ -295,3 +295,5 @@ textarea{resize:vertical;line-height:1.6;min-height:120px}
 .qb .tpp{white-space:nowrap}
 .qb .tp{padding-top:3px}
 @media (max-width:900px){#vPrac .tools{gap:6px;padding:8px 8px}#vPrac .modes button{padding:4px 11px;font-size:16px}#vPrac .tool{padding:4px 10px}#vPrac .ink-swatch{width:28px;height:28px}#vPrac .pages .lbl{display:none}}
+
+.secline>.it{margin-bottom:0}
