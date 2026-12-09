@@ -21,10 +21,31 @@
 <body>
 <div id="app">
 
-<!-- ============ 1. PICKER ============ -->
-<section id="vPick" class="view on">
+<!-- ============ 0. HOME (ชุดข้อสอบ) ============ -->
+<section id="vHome" class="view on">
   <header class="hdr">
-    <a class="back" href="../" id="homeBtn">‹ เมนูหลัก</a>
+    <a class="back" href="../">‹ เมนูหลัก</a>
+    <div class="ttl"><h1>ฝึกทำข้อสอบเก่า</h1><div class="sub">เลือกชุดข้อสอบ · ข้อมูลอยู่ในเครื่องนี้เท่านั้น</div></div>
+    <div class="hbtns"><button class="pill mint" id="importBtnH">นำเข้า</button></div>
+  </header>
+  <main class="hub scroll" id="homeMain"></main>
+</section>
+
+<!-- ============ 0b. TABSET (ศาล / อัยการ) ============ -->
+<section id="vTs" class="view">
+  <header class="hdr">
+    <button class="back" id="tsBack">‹ ชุดข้อสอบ</button>
+    <div class="ttl"><h1 id="tsTitle"></h1><div class="sub" id="tsSub"></div></div>
+    <div class="hbtns"><button class="pill mint" id="importBtnT">นำเข้า</button></div>
+  </header>
+  <div class="tabbar" id="tsTabs" hidden></div>
+  <main class="tsmain scroll" id="tsMain"></main>
+</section>
+
+<!-- ============ 1. PICKER ============ -->
+<section id="vPick" class="view">
+  <header class="hdr">
+    <button class="back" id="homeBtn">‹ ชุดข้อสอบ</button>
     <div class="ttl"><h1>ฝึกทำข้อสอบเก่า</h1><div class="sub" id="pickSub">เลือกข้อ · เขียน · จับเวลา · เทียบธง</div></div>
     <div class="hbtns">
       <button class="pill mint" id="importBtn">นำเข้า</button>
@@ -70,6 +91,7 @@
         <div class="tabs" id="qTabs">
           <button data-t="q" class="on">โจทย์</button>
           <button data-t="f" id="flagTab" class="locked">🔒 ธง</button>
+          <button data-t="s" id="sumTab" hidden>ข้อสรุป</button>
         </div>
         <button class="fold" id="qFold" aria-label="ย่อ/ขยายโจทย์">‹</button>
       </div>
@@ -85,6 +107,7 @@
     <div class="split-handle" id="splitHandle" role="separator" aria-orientation="horizontal" aria-label="ลากปรับช่องโจทย์"><i></i></div>
     <section class="writer">
       <div class="tools">
+        <div class="modes" id="modeTabs" hidden><button data-m="full" class="on">✍️ เขียนเต็ม</button><button data-m="jot">⚡ จับประเด็น</button></div>
         <button class="tool on" data-tool="pen" data-w="0.5">ปากกา ๐.๕</button>
         <button class="tool" data-tool="pen" data-w="0.7">ปากกา ๐.๗</button>
         <div class="ink-colors" id="inkColors" role="radiogroup" aria-label="สีปากกา">
@@ -111,6 +134,7 @@
         <div class="hint" id="pracHint">เขียนด้วย Pencil · โน้ตได้บนโจทย์ · นิ้วเลื่อนหน้า</div>
         <button class="pill yel big" id="revealBtn" disabled>🔒 กดดูธง (หลังหยุดเวลา)</button>
         <button class="pill green big" id="finishBtn" hidden>✓ บันทึกว่าทำแล้ว</button>
+        <button class="pill tsdone big" id="tsDoneBtn" hidden>✓ ทำแล้ว</button>
       </div>
     </section>
   </main>

@@ -5,3 +5,7 @@ practice/**/*.jpeg
 practice/**/*.heic
 practice/**/bank*.json
 practice/**/*.csv
+# exam tabset imports (court/prosecutor sub-question sets) stay private
+*tabset*.json
+court_*.json
+prosecutor_*.json

@@ -221,3 +221,77 @@ textarea{resize:vertical;line-height:1.6;min-height:120px}
 .toast{position:fixed;left:50%;bottom:calc(24px + var(--safe-bot));transform:translateX(-50%);background:#3A3340;color:#fff;
   padding:10px 18px;border-radius:999px;font-weight:700;z-index:60;max-width:90vw;text-align:center}
 .qbody .imgtoggle{margin-top:12px;white-space:nowrap}
+
+
+/* ===================== TABSETS (ศาล / อัยการ) ===================== */
+.hub{flex:1;min-height:0;padding:24px 24px calc(26px + var(--safe-bot));display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-content:start}
+.hcard{min-height:220px;border-radius:24px;border:3px solid #E6D6C6;background:#fff;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:22px 24px;text-align:left}
+.hcard .hi{font-size:42px;line-height:1}
+.hcard .hn{font-size:30px;font-weight:800;color:#15141A;line-height:1.25}
+.hcard .hd{font-size:18px;font-weight:700;color:#3E3A45;line-height:1.45}
+.hcard .hc{margin-top:auto;font-size:20px;font-weight:800;color:var(--green)}
+.hcard .hc.gray{color:#4A4452}
+.hcard.court{border-color:#8CC6F0;background:#F4FAFF}
+.hcard.pros{border-color:#CDBBEE;background:#FAF6FF}
+.hcard.old{border-color:#EBD27A;background:#FFFCEE}
+.tabbar{flex:none;display:flex;gap:10px;padding:12px 18px 0;background:var(--head);border-bottom:2px solid var(--line);overflow-x:auto}
+.tabbar[hidden]{display:none}
+.tab{flex:none;min-height:56px;padding:10px 24px;border-radius:18px 18px 0 0;font-size:21px;font-weight:800;background:#F6EDE4;color:#4A4452;border:2px solid var(--line);border-bottom:0;white-space:nowrap}
+.tab small{display:block;font-size:13px;font-weight:700;color:var(--muted)}
+.tab.on{background:#fff;color:#15141A;border-color:#8CC6F0;box-shadow:inset 0 4px 0 #8CC6F0;margin-bottom:-2px;padding-bottom:12px}
+.tab.off{opacity:.7;border-style:dashed}
+.tsmain{flex:1;min-height:0;padding:18px 22px calc(26px + var(--safe-bot))}
+.scards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.scard{min-height:150px;border-radius:22px;border:3px solid #8CC6F0;background:#fff;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:18px 20px;text-align:left}
+.scard.off{border-style:dashed;border-color:#CDBBA8;background:#FFFCF9}
+.scard .sn{font-size:30px;font-weight:800;color:#15141A}
+.scard .sd{font-size:17px;font-weight:700;color:#3E3A45}
+.scard .sc{margin-top:auto;font-size:18px;font-weight:800;color:var(--green)}
+.scard.off .sc{color:#6B6056}
+.secttl{display:flex;align-items:baseline;gap:12px;margin:6px 2px 12px}
+.secttl h2{font-size:24px;font-weight:800;color:var(--lav-d)}
+.secttl small{font-size:16px;font-weight:700;color:#4A4452}
+.bgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:20px}
+.qb{position:relative;min-height:150px;border-radius:22px;border:3px solid #E6D6C6;background:#fff;box-shadow:var(--shadow);min-width:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:14px 12px 14px;text-align:center}
+.qb .num{font-size:40px;font-weight:800;color:#15141A;line-height:1.1}
+.qb .tp{font-size:18px;font-weight:800;color:#26222C;line-height:1.35;max-width:100%;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.qb .stt{position:absolute;top:8px;right:12px;font-size:22px;font-weight:800;color:#15803D}
+.qb.done{background:#DDF5E6;border-color:#5FBF87}
+.qb.done .tp{color:#0F3D22}
+@media (max-width:900px){.hub{grid-template-columns:1fr 1fr}.bgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.modes{display:inline-flex;background:#F1E9E0;border-radius:999px;padding:4px;gap:4px;flex:none}
+.modes[hidden]{display:none}
+.modes button{min-height:42px;padding:4px 18px;border-radius:999px;font-weight:800;font-size:17px;color:#4A4452;white-space:nowrap}
+.modes button.on{background:#1E4A6E;color:#fff}
+.modes button.on.j{background:#4A2F70}
+.pill.tsdone{background:#EDE6DF;color:#3E3A45;border:2px solid #CDBBA8}
+.pill.tsdone.on{background:#15803D;color:#fff;border-color:#15803D}
+.tabs button[data-t="s"].on{background:#EEF2FF;color:#2A3470}
+.qbody .sumwrap{white-space:normal}
+.pane-blk{margin:0;border-radius:14px;border:2.5px solid;padding:8px 14px 12px}
+.pane-blk>h3{font-size:19px;font-weight:800;margin-bottom:4px}
+.pane-blk>h3 small{font-size:14px;font-weight:700}
+.pane-blk.l{background:#EEF2FF;border-color:#B9C4F0}.pane-blk.l>h3{color:#2A3470}
+.issue{background:#fff;border:2.5px solid #C9D1F2;border-radius:16px;padding:8px 10px;margin-top:10px}
+.issue>.it{font-size:20px;font-weight:800;color:#2A3470;margin-bottom:8px;line-height:1.4}
+.chain{display:flex;flex-direction:column;align-items:stretch}
+.node{border-radius:14px;padding:7px 12px;border:2.5px solid;line-height:1.5}
+.node .k{display:inline-block;font-size:14px;font-weight:800;padding:1px 10px;border-radius:999px;margin-bottom:4px}
+.node .g{font-size:19px;font-weight:600;color:#15141A;white-space:pre-line}
+.node.sec{background:#E3EEFF;border-color:#8FB4EE}.node.sec .k{background:#2F5FB3;color:#fff}
+.node.sec .sn{font-size:21px;font-weight:800;color:#16336B}
+.node.fact,.node.txt{background:#FFF4CC;border-color:#E3C55A}.node.fact .k,.node.txt .k{background:#8A6A00;color:#fff}
+.node.concl{background:#DDF5E6;border-color:#7FC9A3}.node.concl .k{background:#15803D;color:#fff}
+.node.concl .g{font-size:20px;font-weight:800;color:#0F3D22}
+.arr{align-self:center;font-size:24px;line-height:1;font-weight:800;color:#5C6BB5;padding:2px 0}
+.extras{margin-top:14px;border:2.5px dashed #B8AE9E;border-radius:14px;background:#FAF7F2;padding:10px 16px}
+.extras h4{font-size:18px;font-weight:800;color:#4A4452;margin-bottom:4px}
+.extras li{list-style:none;font-size:18px;font-weight:600;color:#2E2A35;line-height:1.5;padding-left:22px;position:relative}
+.extras li::before{content:"•";position:absolute;left:4px;color:#8A7F70}
+
+
+.qb .tpp{white-space:nowrap}
+.qb .tp{padding-top:3px}
+@media (max-width:900px){#vPrac .tools{gap:6px;padding:8px 8px}#vPrac .modes button{padding:4px 11px;font-size:16px}#vPrac .tool{padding:4px 10px}#vPrac .ink-swatch{width:28px;height:28px}#vPrac .pages .lbl{display:none}}

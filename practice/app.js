@@ -143,7 +143,7 @@ function card(q) {
   };
   return el;
 }
-function qLabel(q) { return `${EXAM_SHORT[q.exam] || q.exam || ''} ${q.sanam || ''} ${q.year ? th(q.year) : ''} · ${q.subject || ''} ข้อ ${th(q.no || '-')}`.replace(/\s+/g, ' ').trim(); }
+function qLabel(q) { if (q.ts) return q.label; return `${EXAM_SHORT[q.exam] || q.exam || ''} ${q.sanam || ''} ${q.year ? th(q.year) : ''} · ${q.subject || ''} ข้อ ${th(q.no || '-')}`.replace(/\s+/g, ' ').trim(); }
 function updateBar() {
   const q = S.qs.find(x => x.id === S.sel);
   $('pickBar').hidden = !q;
@@ -272,7 +272,7 @@ function qink() {
   if (window.ResizeObserver) new ResizeObserver(() => {
     if (!$('vPrac').classList.contains('on')) return;
     if (P.liveSplit) return;
-    if (P.tab === 'f' && P.t && P.t.state === 'stopped') return;
+    if ((P.tab === 'f' || P.tab === 's') && P.t && (P.t.state === 'stopped' || (P.q && P.q.ts))) return;
     const top = body.scrollTop;
     P.qink.resize();
     body.scrollTop = top;
@@ -294,10 +294,10 @@ function updateUndo() {
   $('undoBtn').disabled = !(s && s.canUndo());
 }
 
-async function openPractice(id) {
-  const q = await DB.get('questions', id);
+async function openPractice(id, pseudo) {
+  const q = pseudo || await DB.get('questions', id);
   if (!q) { toast('ไม่พบข้อนี้'); return; }
-  P.q = q; S.sel = id;
+  P.q = q; if (!q.ts) S.sel = id;
   const d = await DB.get('drafts', id);
   if (d) {
     P.pages = d.pages && d.pages.length ? d.pages : [{ strokes: [] }];
@@ -307,19 +307,21 @@ async function openPractice(id) {
       : { strokes: [], paperW: 0 };
   } else {
     P.pages = [{ strokes: [] }];
-    P.t = { state: 'idle', acc: 0, since: 0, limit: S.minutes * 60 };
+    P.t = { state: 'idle', acc: 0, since: 0, limit: q.ts ? q.limitSecs : S.minutes * 60 };
     P.revealed = false;
     P.notes = { strokes: [], paperW: 0 };
   }
-  P.cur = 0; P.tab = P.revealed ? 'f' : 'q'; P.fold = false; P.split = 'third'; P.liveSplit = false;
+  P.cur = 0; P.tab = q.ts ? (q.keepTab || 'q') : (P.revealed ? 'f' : 'q'); P.fold = false; P.split = (q.ts && q.keepSplit) || 'third'; P.liveSplit = false;
   P.lastInk = 'paper';
   $('pracTitle').textContent = qLabel(q);
   $('pracSub').textContent = [q.is_model ? '★ แบบหลัก' : '', q.pattern ? 'แบบ: ' + q.pattern : '', (q.topic || []).join(', '), q.done ? `เคยทำ ${th(q.attempts || 1)} ครั้ง` : ''].filter(Boolean).join(' · ') || 'เขียนตอบบนกระดาษเส้น';
+  if (q.ts) $('pracSub').textContent = q.sub || '';
+  tsChrome(q);
   show('vPrac');
-  DB.meta('openQ', id);
+  if (q.ts) { DB.meta('openQ', null); DB.meta('openTs', { key: q.key, itemId: q.itemId, mode: q.mode }); } else { DB.meta('openTs', null); DB.meta('openQ', id); }
   const k = ink(); qink();
   renderTimer(); renderPane(); renderPages(); renderPracBar();
-  requestAnimationFrame(() => { applyQSplit('third'); loadPage(0); loadNotes(); });
+  requestAnimationFrame(() => { applyQSplit(P.split || 'third'); loadPage(0); loadNotes(); });
 }
 function loadPage(i) {
   P.cur = i;
@@ -411,7 +413,7 @@ $('tPlay').onclick = () => {
 };
 $('tStop').onclick = async () => {
   const t = P.t;
-  if (t.state === 'idle' && !P.pages.some(p => (p.strokes || []).length)) {
+  if (!P.q.ts && t.state === 'idle' && !P.pages.some(p => (p.strokes || []).length)) {
     const v = await dialog('ยังไม่ได้เริ่มเขียน', 'หยุดเลยเพื่อดูธงหรือไม่? (หยุดแล้วจับเวลาต่อไม่ได้)', [{ label: 'ยกเลิก', v: 0 }, { label: 'หยุดและดูธง', v: 1, cls: 'yel' }]);
     if (!v) return;
   }
@@ -432,6 +434,14 @@ function renderPracBar() {
   rb.disabled = !stopped;
   rb.textContent = stopped ? (P.tab === 'f' && !P.fold ? '📄 ดูโจทย์' : '🏳 ดูธง') : '🔒 กดดูธง (หลังหยุดเวลา)';
   $('finishBtn').hidden = !stopped;
+  const ts = !!(P.q && P.q.ts);
+  rb.hidden = ts; $('tsDoneBtn').hidden = !ts;
+  if (ts) {
+    $('finishBtn').hidden = true;
+    const d = tsIsDone(P.q.key, P.q.itemId), b = $('tsDoneBtn');
+    b.classList.toggle('on', d); b.textContent = d ? '✓ ทำแล้ว' : '☐ ทำแล้ว';
+    if (!stopped) hint.textContent = (P.q.mode === 'jot' ? 'จับประเด็น ๕ นาที' : 'เขียนเต็ม ๒๕ นาที') + ' · ธง/ข้อสรุป เปิดดูได้ตลอด';
+  }
 }
 $('revealBtn').onclick = () => {
   if (P.t.state !== 'stopped') return;
@@ -440,7 +450,7 @@ $('revealBtn').onclick = () => {
   renderPane(); renderPracBar(); saveDraft();
 };
 document.querySelectorAll('#qTabs button').forEach(b => b.onclick = () => {
-  if (b.dataset.t === 'f' && P.t.state !== 'stopped') { toast('กด ■ หยุดเวลาก่อน จึงดูธงได้'); return; }
+  if (b.dataset.t === 'f' && P.t.state !== 'stopped' && !(P.q && P.q.ts)) { toast('กด ■ หยุดเวลาก่อน จึงดูธงได้'); return; }
   P.tab = b.dataset.t; if (P.tab === 'f') P.revealed = true;
   renderPane(); renderPracBar();
 });
@@ -448,7 +458,7 @@ $('qFold').onclick = ev => {
   if (ev && ev.pointerType === 'pen') return;
   applyQSplit(P.split === 'full' ? 'third' : P.split === 'third' ? 'collapsed' : 'third');
 };
-['qTabs', 'qFold', 'qRail', 'flagTab', 'revealBtn'].forEach(id => {
+['qTabs', 'qFold', 'qRail', 'flagTab', 'revealBtn', 'modeTabs'].forEach(id => {
   const el = $(id);
   if (!el) return;
   el.addEventListener('pointerdown', e => {
@@ -609,14 +619,16 @@ function snapQSplit(px, drag) {
 
 async function renderPane() {
   const q = P.q, pane = $('qpane'), body = $('qBody'), text = $('qText'), inner = $('qInner');
-  const stopped = P.t.state === 'stopped';
-  pane.classList.toggle('flag-open', P.tab === 'f' && stopped);
-  $('qRail').textContent = P.tab === 'f' && stopped ? '› ธง' : '› โจทย์';
+  const stopped = P.t.state === 'stopped' || !!q.ts; // tabset pages: ธง/ข้อสรุป never locked
+  if (P.tab === 's' && !q.ts) P.tab = 'q';
+  const fv = (P.tab === 'f' || P.tab === 's') && stopped;
+  pane.classList.toggle('flag-open', fv);
+  $('qRail').textContent = fv ? (P.tab === 's' ? '› ข้อสรุป' : '› ธง') : '› โจทย์';
   const ft = $('flagTab');
   ft.classList.toggle('locked', !stopped); ft.classList.toggle('f', stopped);
   ft.textContent = stopped ? 'ธง' : '🔒 ธง';
   document.querySelectorAll('#qTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === P.tab));
-  const notesOn = !(P.tab === 'f' && stopped);
+  const notesOn = !fv;
   if (inner) inner.classList.toggle('notes-off', !notesOn);
   const token = (renderPane._n = (renderPane._n || 0) + 1);
   const dest = text || body;
@@ -640,7 +652,15 @@ async function renderPane() {
     if (P.split) requestAnimationFrame(() => { applyQSplit(P.split); if (notesOn && P.qink) P.qink.resize(); });
     return;
   }
-  // flag tab (only after stop)
+  if (P.tab === 's') {
+    const w = document.createElement('div'); w.className = 'sumwrap';
+    w.innerHTML = q.link ? '<div class="pane-blk l"><h3>ข้อสรุป <small>· ประเด็น → มาตราที่ธงใช้ → ข้อเท็จจริง → สรุป</small></h3>' + chainHTML(q.link) + '</div>'
+      : '<div class="lockbox">ข้อนี้ยังไม่มีข้อสรุป</div>';
+    dest.appendChild(w);
+    if (P.split) requestAnimationFrame(() => applyQSplit(P.split));
+    return;
+  }
+  // flag tab (only after stop; tabset pages always)
   const hasFlagImgs = (q.images || []).some(im => im.role !== 'q');
   if (q.flag_text) { const f = document.createElement('div'); f.className = 'flagbox'; f.textContent = q.flag_text; dest.appendChild(f); }
   if (hasFlagImgs) {
@@ -670,6 +690,7 @@ async function saveDraft() {
   S.drafts.add(P.q.id); askPersist();
 }
 $('pracBack').onclick = async () => {
+  if (P.q && P.q.ts) { await saveDraft(); DB.meta('openTs', null); P.q = null; show('vTs'); await renderTs(); return; }
   await saveDraft(); DB.meta('openQ', null); P.q = null;
   show('vPick'); await loadAll();
 };
@@ -945,12 +966,18 @@ function normItem(it) {
 $('importFile').onchange = async e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;
-  let items = [];
+  let items = [], tsFile = null;
   try {
     const text = await file.text();
     if (/\.csv$/i.test(file.name) || /^\uFEFF?[a-z_]+,/.test(text)) items = parseCSV(text).filter(r => (r.question_text || '').trim()).map(fromCSVRow);
-    else { const d = JSON.parse(text); items = Array.isArray(d) ? d : (d.items || []); }
+    else {
+      const d = JSON.parse(text);
+      if (d && !Array.isArray(d) && (d.format === 'exam-tabset' || (Array.isArray(d.sets) && d.sets.some(x => x && x.format === 'exam-tabset')))) tsFile = d;
+      else items = Array.isArray(d) ? d : (d.items || []);
+    }
+    if (tsFile) await importTabset(tsFile);
   } catch (err) { toast('อ่านไฟล์ไม่ได้: ' + err.message, 4000); return; }
+  if (tsFile) return;
   items = items.filter(x => x && (x.question_text || x.flag_text)).map(normItem).filter(x => x.exam);
   if (!items.length) { toast('ไม่พบข้อที่มีข้อความโจทย์ในไฟล์', 3500); return; }
   const all = await DB.all('questions'); const have = new Map(all.map(x => [x.id, x]));
@@ -978,6 +1005,197 @@ $('importFile').onchange = async e => {
   loadAll();
 };
 
+
+/* =====================================================================
+   TABSETS — ข้อสอบศาล (วิชา → ข้อใหญ่ → ข้อย่อย) / อัยการ (ปี → วิชา → ข้อ)
+   stores: tabsets {key, exam, subject, main | year, items[]}, tsprog {id, done}
+   ink: drafts qid = 'ts:' + setKey + '#' + itemId + ':' + mode (full | jot)
+   ===================================================================== */
+const COURT = [['แพ่ง', 6], ['อาญา', 4], ['วิ.แพ่ง', 6], ['วิ.อาญา', 4], ['กม.พิเศษ', 10]];
+const TS_LIMIT = { full: 25 * 60, jot: 5 * 60 };
+const T = { sets: [], prog: new Map(), exam: null, subject: null, group: null };
+function normTsSubj(s) {
+  const raw = String(s == null ? '' : s).trim(), c = raw.replace(/\s+/g, '');
+  if (!c) return '';
+  if (/^วิ\.?(แพ่ง|พ\.?$)|วิธีพิจารณาความแพ่ง/.test(c)) return 'วิ.แพ่ง';
+  if (/^วิ\.?(อาญา|อ\.?$)|วิธีพิจารณาความอาญา/.test(c)) return 'วิ.อาญา';
+  if (/พิเศษ/.test(c)) return 'กม.พิเศษ';
+  if (/^(กฎหมาย|กม\.?)?แพ่ง/.test(c)) return 'แพ่ง';
+  if (/^(กฎหมาย|กม\.?)?อาญา/.test(c)) return 'อาญา';
+  return raw;
+}
+const tsKey = s => s.exam === 'court' ? ['court', s.subject, s.main].join('|') : ['prosecutor', s.year].join('|');
+const tsUid = (key, id) => key + '#' + id;
+const tsIsDone = (key, id) => !!(T.prog.get(tsUid(key, id)) || {}).done;
+const natCmp = (a, b) => { const x = String(a).split(/[^0-9]+/).map(Number), y = String(b).split(/[^0-9]+/).map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return String(a).localeCompare(String(b)); };
+async function loadTs() {
+  T.sets = await DB.all('tabsets');
+  T.prog = new Map((await DB.all('tsprog')).map(p => [p.id, p]));
+}
+function tsStat(sets) { let n = 0, d = 0; sets.forEach(s => s.items.forEach(it => { n++; if (tsIsDone(s.key, it.id)) d++; })); return { n, d }; }
+async function renderHome() {
+  await loadTs();
+  const nOld = (await DB.all('questions')).length;
+  const c = tsStat(T.sets.filter(s => s.exam === 'court')), p = tsStat(T.sets.filter(s => s.exam === 'prosecutor'));
+  const cnt = x => x.n ? 'ทำแล้ว ' + th(x.d) + '/' + th(x.n) : 'ยังไม่ได้นำเข้า';
+  $('homeMain').innerHTML =
+    '<button class="hcard court" data-go="court"><span class="hi">⚖️</span><span class="hn">ข้อสอบศาล</span><span class="hd">แพ่ง · อาญา · วิ.แพ่ง · วิ.อาญา · กม.พิเศษ</span><span class="hc">' + cnt(c) + '</span></button>' +
+    '<button class="hcard pros" data-go="prosecutor"><span class="hi">🏛️</span><span class="hn">ข้อสอบอัยการ</span><span class="hd">แยกตามปี · ในแต่ละปีแยกวิชา</span><span class="hc">' + cnt(p) + '</span></button>' +
+    '<button class="hcard old" data-go="old"><span class="hi">⏱️</span><span class="hn">ฝึกเขียนจับเวลา</span><span class="hd">ข้อสอบที่ถ่าย/นำเข้าแบบเดิม</span><span class="hc gray">' + th(nOld) + ' ข้อ</span></button>';
+  $('homeMain').querySelectorAll('[data-go]').forEach(b => b.onclick = async () => {
+    const g = b.dataset.go;
+    if (g === 'old') { show('vPick'); await loadAll(); return; }
+    T.exam = g; T.subject = null; T.group = null;
+    show('vTs'); renderTs();
+  });
+}
+function gridHTML(set, items) {
+  return '<div class="bgrid">' + items.map(it => {
+    const d = tsIsDone(set.key, it.id);
+    return '<button class="qb ' + (d ? 'done' : 'todo') + '" data-key="' + esc(set.key) + '" data-id="' + esc(it.id) + '"><span class="num">' + esc(it.id) + '</span>' +
+      (it.topic ? '<span class="tp">' + String(it.topic).split(/\s*·\s*/).filter(Boolean).map(x => '<span class="tpp">' + esc(x) + '</span>').join(' · ') + '</span>' : '') + (d ? '<span class="stt">✓</span>' : '') + '</button>';
+  }).join('') + '</div>';
+}
+function bindGrid(main) {
+  main.querySelectorAll('.qb').forEach(b => b.onclick = () => openTsItem(b.dataset.key, b.dataset.id, 'full'));
+}
+function tsEmpty(msg) { return '<div class="empty"><h2>' + msg + '</h2><div>กด “นำเข้า” แล้วเลือกไฟล์ชุดข้อสอบ (.json)<br><span class="muted">ไฟล์อยู่ในเครื่องนี้เท่านั้น</span></div></div>'; }
+async function renderTs() {
+  await loadTs();
+  const main = $('tsMain'), tabs = $('tsTabs');
+  main.innerHTML = ''; tabs.innerHTML = ''; tabs.hidden = true;
+  if (T.exam === 'court' && !T.subject) {
+    $('tsTitle').textContent = 'ข้อสอบศาล'; $('tsSub').textContent = 'เลือกวิชา'; $('tsBack').textContent = '‹ ชุดข้อสอบ';
+    main.innerHTML = '<div class="scards">' + COURT.map(([sj, n]) => {
+      const sets = T.sets.filter(s => s.exam === 'court' && s.subject === sj), st = tsStat(sets);
+      return '<button class="scard' + (sets.length ? '' : ' off') + '" data-s="' + esc(sj) + '"><span class="sn">' + esc(sj) + '</span><span class="sd">' + th(n) + ' ข้อใหญ่ · นำเข้าแล้ว ' + th(sets.length) + '</span><span class="sc">' + (st.n ? 'ทำแล้ว ' + th(st.d) + '/' + th(st.n) : 'ยังไม่ได้นำเข้า') + '</span></button>';
+    }).join('') + '</div>';
+    main.querySelectorAll('.scard').forEach(b => b.onclick = () => { T.subject = b.dataset.s; T.group = null; renderTs(); });
+    return;
+  }
+  if (T.exam === 'court') {
+    const sets = T.sets.filter(s => s.exam === 'court' && s.subject === T.subject);
+    const ph = (COURT.find(c => c[0] === T.subject) || [0, 1])[1];
+    const N = Math.max(ph, ...sets.map(s => s.main));
+    if (T.group == null) T.group = sets.length ? Math.min(...sets.map(s => s.main)) : 1;
+    tabs.hidden = false;
+    for (let i = 1; i <= N; i++) {
+      const has = sets.some(s => s.main === i);
+      const b = document.createElement('button'); b.className = 'tab' + (i === T.group ? ' on' : '') + (has ? '' : ' off');
+      b.innerHTML = 'ข้อ ' + th(i) + (has ? '' : '<small>ยังไม่นำเข้า</small>');
+      b.onclick = () => { T.group = i; renderTs(); };
+      tabs.appendChild(b);
+    }
+    const set = sets.find(s => s.main === T.group);
+    $('tsTitle').textContent = 'ศาล · ' + T.subject + ' · ข้อ ' + th(T.group); $('tsBack').textContent = '‹ เลือกวิชา';
+    if (!set) { $('tsSub').textContent = 'ยังไม่ได้นำเข้า'; main.innerHTML = tsEmpty('ข้อนี้ยังไม่ได้นำเข้า'); return; }
+    const st = tsStat([set]); $('tsSub').textContent = 'ทำแล้ว ' + th(st.d) + '/' + th(st.n);
+    main.innerHTML = gridHTML(set, set.items); bindGrid(main);
+    return;
+  }
+  // prosecutor
+  const sets = T.sets.filter(s => s.exam === 'prosecutor').sort((a, b) => b.year - a.year);
+  $('tsBack').textContent = '‹ ชุดข้อสอบ';
+  if (!sets.length) { $('tsTitle').textContent = 'ข้อสอบอัยการ'; $('tsSub').textContent = 'ยังไม่ได้นำเข้า'; main.innerHTML = tsEmpty('ยังไม่มีข้อสอบอัยการ'); return; }
+  if (T.group == null || !sets.some(s => s.year === T.group)) T.group = sets[0].year;
+  tabs.hidden = false;
+  sets.forEach(s => { const b = document.createElement('button'); b.className = 'tab' + (s.year === T.group ? ' on' : ''); b.textContent = 'ปี ' + th(s.year); b.onclick = () => { T.group = s.year; renderTs(); }; tabs.appendChild(b); });
+  const set = sets.find(s => s.year === T.group), st = tsStat([set]);
+  $('tsTitle').textContent = 'อัยการ · ปี ' + th(set.year); $('tsSub').textContent = 'ทำแล้ว ' + th(st.d) + '/' + th(st.n);
+  const order = []; set.items.forEach(it => { if (!order.includes(it.subject)) order.push(it.subject); });
+  main.innerHTML = order.map(sj => {
+    const its = set.items.filter(it => it.subject === sj), d = its.filter(it => tsIsDone(set.key, it.id)).length;
+    return '<div class="secttl"><h2>' + esc(sj) + '</h2><small>ทำแล้ว ' + th(d) + '/' + th(its.length) + '</small></div>' + gridHTML(set, its);
+  }).join('');
+  bindGrid(main);
+}
+$('tsBack').onclick = () => {
+  if (T.exam === 'court' && T.subject) { T.subject = null; T.group = null; renderTs(); return; }
+  show('vHome'); renderHome();
+};
+$('homeBtn').onclick = () => { show('vHome'); renderHome(); };
+$('importBtnH').onclick = $('importBtnT').onclick = () => $('importFile').click();
+function tsLabel(s, it) {
+  return s.exam === 'court' ? 'ศาล · ' + s.subject + ' ข้อ ' + it.id : 'อัยการ ' + th(s.year) + ' · ' + (it.subject || '') + ' ข้อ ' + it.id;
+}
+function tsEnterSet(s) { T.exam = s.exam; T.subject = s.exam === 'court' ? s.subject : null; T.group = s.exam === 'court' ? s.main : s.year; }
+async function openTsItem(key, itemId, mode, keep) {
+  const s = T.sets.find(x => x.key === key) || await DB.get('tabsets', key);
+  const it = s && s.items.find(x => String(x.id) === String(itemId));
+  if (!it) { toast('ไม่พบข้อนี้'); return; }
+  tsEnterSet(s);
+  mode = mode === 'jot' ? 'jot' : 'full';
+  const uid = tsUid(key, it.id);
+  const pq = { id: 'ts:' + uid + ':' + mode, ts: true, uid, key, itemId: it.id, mode, label: tsLabel(s, it),
+    sub: [it.topic, it.source_line].filter(Boolean).join(' · '), question_text: it.question || '', flag_text: it.flag || '',
+    link: it.link || null, topic: it.source_line ? [it.source_line] : [], images: [], limitSecs: TS_LIMIT[mode],
+    keepSplit: keep && keep.split, keepTab: keep && keep.tab };
+  await openPractice(pq.id, pq);
+}
+function tsChrome(q) {
+  const ts = !!q.ts;
+  $('modeTabs').hidden = !ts; $('sumTab').hidden = !ts;
+  if (ts) document.querySelectorAll('#modeTabs button').forEach(b => { b.classList.toggle('on', b.dataset.m === q.mode); b.classList.toggle('j', b.dataset.m === 'jot'); });
+}
+document.querySelectorAll('#modeTabs button').forEach(b => b.onclick = async ev => {
+  if (ev && ev.pointerType === 'pen') return;
+  const q = P.q; if (!q || !q.ts || b.dataset.m === q.mode) return;
+  await saveDraft();
+  openTsItem(q.key, q.itemId, b.dataset.m, { split: P.split, tab: P.tab });
+});
+$('tsDoneBtn').onclick = async () => {
+  const q = P.q; if (!q || !q.ts) return;
+  const d = !tsIsDone(q.key, q.itemId), rec = { id: q.uid, done: d, at: Date.now() };
+  await DB.put('tsprog', rec); T.prog.set(q.uid, rec); askPersist();
+  renderPracBar(); toast(d ? 'บันทึกว่าทำแล้ว ✓' : 'ยกเลิกเครื่องหมายทำแล้ว');
+};
+function chainHTML(link) {
+  let h = '';
+  (link.issues || []).forEach(is => {
+    h += '<div class="issue"><div class="it">' + esc(is.title) + '</div><div class="chain">';
+    (is.chain || []).forEach(n => {
+      if (n[0] === 'sec') {
+        h += '<div class="node sec"><span class="k">มาตราที่ธงใช้</span><div class="sn">' + esc(n[1]) + '</div><div class="g">' + esc(n[2]) + '</div></div><div class="arr">↓</div>';
+        h += '<div class="node fact"><span class="k">ข้อเท็จจริงในโจทย์</span><div class="g">' + esc(n[3]) + '</div></div>';
+      } else h += '<div class="node txt"><span class="k">ข้อเท็จจริง / การนับเวลา</span><div class="g">' + esc(n[1]) + '</div></div>';
+      h += '<div class="arr">↓</div>';
+    });
+    h += '<div class="node concl"><span class="k">สรุป</span><div class="g">' + esc(is.conclude) + '</div></div></div></div>';
+  });
+  if (link.extras && link.extras.length) h += '<div class="extras"><h4>มาตราที่เกี่ยวข้อง (ไม่ได้อยู่ในธง)</h4><ul>' + link.extras.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul></div>';
+  return h;
+}
+async function importTabset(d) {
+  const list = Array.isArray(d.sets) ? d.sets : [d];
+  let nSets = 0, nNew = 0, nUpd = 0;
+  for (const raw of list) {
+    const exam = /pros|อัยการ/i.test(String(raw.exam || '')) ? 'prosecutor' : 'court';
+    const s = { exam };
+    if (exam === 'court') { s.subject = normTsSubj(raw.subject); s.main = Number(raw.main) || 1; if (!s.subject) throw new Error('ไฟล์ไม่ระบุวิชา'); }
+    else { s.year = Number(raw.year); if (!s.year) throw new Error('ไฟล์ไม่ระบุปี'); }
+    s.key = tsKey(s);
+    const old = await DB.get('tabsets', s.key);
+    const items = old ? old.items.slice() : [];
+    const pos = new Map(items.map((x, i) => [String(x.id), i]));
+    for (const it of raw.items || []) {
+      if (!it || it.id == null) continue;
+      const o = { id: String(it.id), topic: String(it.topic || ''), question: String(it.question || ''), source_line: String(it.source_line || ''),
+        flag: String(it.flag || ''), link: it.link && Array.isArray(it.link.issues) ? it.link : null };
+      if (exam === 'prosecutor') o.subject = normTsSubj(it.subject || raw.subject) || 'อื่น ๆ';
+      if (pos.has(o.id)) { const i = pos.get(o.id); items[i] = Object.assign({}, items[i], o); nUpd++; }
+      else { pos.set(o.id, items.length); items.push(o); nNew++; }
+    }
+    items.sort((a, b) => natCmp(a.id, b.id));
+    Object.assign(s, { items, title: String(raw.title || (old && old.title) || ''), created: old ? old.created : Date.now(), updated: Date.now() });
+    await DB.put('tabsets', s); nSets++;
+  }
+  askPersist(); await loadTs();
+  toast('นำเข้าชุดข้อสอบแล้ว · ใหม่ ' + th(nNew) + ' ข้อ' + (nUpd ? ' · อัปเดต ' + th(nUpd) : '') + ' (ไม่ลบเครื่องหมาย/ลายมือเดิม)', 4000);
+  window.__importResult = { tabset: true, sets: nSets, added: nNew, updated: nUpd };
+  if ($('vTs').classList.contains('on')) renderTs(); else if ($('vHome').classList.contains('on')) renderHome();
+}
+
 /* =====================================================================
    BOOT
    ===================================================================== */
@@ -987,12 +1205,15 @@ $('importFile').onchange = async e => {
     const m = await DB.meta('minutes'); if (m != null) S.minutes = m;
     await loadAll();
     const open = await DB.meta('openQ');
+    await renderHome();
+    const ot = await DB.meta('openTs');
     if (open && await DB.get('questions', open)) openPractice(open);
+    else if (ot && ot.key && T.sets.some(s => s.key === ot.key)) await openTsItem(ot.key, ot.itemId, ot.mode);
   } catch (e) { console.error(e); toast('เปิดฐานข้อมูลในเครื่องไม่ได้', 4000); }
   window.__ready = true;
 })();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
-window.__app = { P, S, C, loadAll, openPractice, applyQSplit, snapQSplit, splitLimits, cycleSplit, addPage, MAX_PAGES, qink, snapshotNotes, loadNotes, setPenColor, loadPenColor };
+window.__app = { T, renderHome, renderTs, openTsItem, importTabset, P, S, C, loadAll, openPractice, applyQSplit, snapQSplit, splitLimits, cycleSplit, addPage, MAX_PAGES, qink, snapshotNotes, loadNotes, setPenColor, loadPenColor };
 })();

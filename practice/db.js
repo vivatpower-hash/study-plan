@@ -1,6 +1,6 @@
 /* IndexedDB storage — everything stays on this device. */
 const DB_NAME = 'exam-practice';
-const DB_VER = 1;
+const DB_VER = 2; // v2: + tabsets, tsprog (existing stores untouched)
 let _db = null;
 
 function idbOpen() {
@@ -17,8 +17,10 @@ function idbOpen() {
       }
       if (!db.objectStoreNames.contains('drafts')) db.createObjectStore('drafts', { keyPath: 'qid' });
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'k' });
+      if (!db.objectStoreNames.contains('tabsets')) db.createObjectStore('tabsets', { keyPath: 'key' });
+      if (!db.objectStoreNames.contains('tsprog')) db.createObjectStore('tsprog', { keyPath: 'id' });
     };
-    r.onsuccess = () => { _db = r.result; res(_db); };
+    r.onsuccess = () => { _db = r.result; _db.onversionchange = () => { try { _db.close(); } catch (e) {} _db = null; }; res(_db); };
     r.onerror = () => rej(r.error);
   });
 }
