@@ -1011,7 +1011,7 @@ $('importFile').onchange = async e => {
    stores: tabsets {key, exam, subject, main | year, items[]}, tsprog {id, done}
    ink: drafts qid = 'ts:' + setKey + '#' + itemId + ':' + mode (full | jot)
    ===================================================================== */
-const COURT = [['แพ่ง', 6], ['อาญา', 4], ['วิ.แพ่ง', 6], ['วิ.อาญา', 4], ['กม.พิเศษ', 10]];
+const COURT = [['แพ่ง', 6], ['อาญา', 4], ['วิ.แพ่ง', 6], ['วิ.อาญา', 4], ['กม.พิเศษ', 10], ['พยาน', 0], ['พระธรรมนูญ', 0], ['รัฐธรรมนูญ', 0]];
 const TS_LIMIT = { full: 25 * 60, jot: 5 * 60 };
 const T = { sets: [], prog: new Map(), exam: null, subject: null, group: null };
 function normTsSubj(s) {
@@ -1023,6 +1023,16 @@ function normTsSubj(s) {
   if (/^(กฎหมาย|กม\.?)?แพ่ง/.test(c)) return 'แพ่ง';
   if (/^(กฎหมาย|กม\.?)?อาญา/.test(c)) return 'อาญา';
   return raw;
+}
+function courtSubjectList() {
+  const list = COURT.map(([sj, n]) => [sj, n]);
+  const known = new Set(list.map(x => x[0]));
+  T.sets.forEach(s => {
+    if (s.exam !== 'court' || !s.subject || known.has(s.subject)) return;
+    known.add(s.subject);
+    list.push([s.subject, 0]);
+  });
+  return list;
 }
 const tsKey = s => s.exam === 'court' ? ['court', s.subject, s.main].join('|') : ['prosecutor', s.year].join('|');
 const tsUid = (key, id) => key + '#' + id;
@@ -1040,7 +1050,7 @@ async function renderHome() {
   const c = tsStat(T.sets.filter(s => s.exam === 'court')), p = tsStat(T.sets.filter(s => s.exam === 'prosecutor'));
   const cnt = x => x.n ? 'ทำแล้ว ' + th(x.d) + '/' + th(x.n) : 'ยังไม่ได้นำเข้า';
   $('homeMain').innerHTML =
-    '<button class="hcard court" data-go="court"><span class="hi">⚖️</span><span class="hn">ข้อสอบศาล</span><span class="hd">แพ่ง · อาญา · วิ.แพ่ง · วิ.อาญา · กม.พิเศษ</span><span class="hc">' + cnt(c) + '</span></button>' +
+    '<button class="hcard court" data-go="court"><span class="hi">⚖️</span><span class="hn">ข้อสอบศาล</span><span class="hd">แพ่ง · อาญา · วิ.แพ่ง · วิ.อาญา · กม.พิเศษ · พยาน · พระธรรมนูญ · รัฐธรรมนูญ</span><span class="hc">' + cnt(c) + '</span></button>' +
     '<button class="hcard pros" data-go="prosecutor"><span class="hi">🏛️</span><span class="hn">ข้อสอบอัยการ</span><span class="hd">แยกตามปี · ในแต่ละปีแยกวิชา</span><span class="hc">' + cnt(p) + '</span></button>' +
     '<button class="hcard old" data-go="old"><span class="hi">⏱️</span><span class="hn">ฝึกเขียนจับเวลา</span><span class="hd">ข้อสอบที่ถ่าย/นำเข้าแบบเดิม</span><span class="hc gray">' + th(nOld) + ' ข้อ</span></button>';
   $('homeMain').querySelectorAll('[data-go]').forEach(b => b.onclick = async () => {
@@ -1067,26 +1077,35 @@ async function renderTs() {
   main.innerHTML = ''; tabs.innerHTML = ''; tabs.hidden = true;
   if (T.exam === 'court' && !T.subject) {
     $('tsTitle').textContent = 'ข้อสอบศาล'; $('tsSub').textContent = 'เลือกวิชา'; $('tsBack').textContent = '‹ ชุดข้อสอบ';
-    main.innerHTML = '<div class="scards">' + COURT.map(([sj, n]) => {
+    main.innerHTML = '<div class="scards">' + courtSubjectList().map(([sj, n]) => {
       const sets = T.sets.filter(s => s.exam === 'court' && s.subject === sj), st = tsStat(sets);
-      return '<button class="scard' + (sets.length ? '' : ' off') + '" data-s="' + esc(sj) + '"><span class="sn">' + esc(sj) + '</span><span class="sd">' + th(n) + ' ข้อใหญ่ · นำเข้าแล้ว ' + th(sets.length) + '</span><span class="sc">' + (st.n ? 'ทำแล้ว ' + th(st.d) + '/' + th(st.n) : 'ยังไม่ได้นำเข้า') + '</span></button>';
+      const mains = new Set(sets.map(s => s.main)).size;
+      const shown = n > 0 ? n : mains;
+      return '<button class="scard' + (sets.length ? '' : ' off') + '" data-s="' + esc(sj) + '"><span class="sn">' + esc(sj) + '</span><span class="sd">' + th(shown) + ' ข้อใหญ่ · นำเข้าแล้ว ' + th(sets.length) + '</span><span class="sc">' + (st.n ? 'ทำแล้ว ' + th(st.d) + '/' + th(st.n) : 'ยังไม่ได้นำเข้า') + '</span></button>';
     }).join('') + '</div>';
     main.querySelectorAll('.scard').forEach(b => b.onclick = () => { T.subject = b.dataset.s; T.group = null; renderTs(); });
     return;
   }
   if (T.exam === 'court') {
     const sets = T.sets.filter(s => s.exam === 'court' && s.subject === T.subject);
-    const ph = (COURT.find(c => c[0] === T.subject) || [0, 1])[1];
-    const N = Math.max(ph, ...sets.map(s => s.main));
-    if (T.group == null) T.group = sets.length ? Math.min(...sets.map(s => s.main)) : 1;
+    const ph = (COURT.find(c => c[0] === T.subject) || [0, 0])[1];
+    const present = [...new Set(sets.map(s => s.main))].sort((a, b) => a - b);
+    let mains;
+    if (ph > 0) {
+      const N = Math.max(ph, ...(present.length ? present : [0]));
+      mains = []; for (let i = 1; i <= N; i++) mains.push(i);
+    } else {
+      mains = present;
+    }
+    if (T.group == null) T.group = present.length ? present[0] : 1;
     tabs.hidden = false;
-    for (let i = 1; i <= N; i++) {
+    mains.forEach(i => {
       const has = sets.some(s => s.main === i);
       const b = document.createElement('button'); b.className = 'tab' + (i === T.group ? ' on' : '') + (has ? '' : ' off');
       b.innerHTML = 'ข้อ ' + th(i) + (has ? '' : '<small>ยังไม่นำเข้า</small>');
       b.onclick = () => { T.group = i; renderTs(); };
       tabs.appendChild(b);
-    }
+    });
     const set = sets.find(s => s.main === T.group);
     $('tsTitle').textContent = 'ศาล · ' + T.subject + ' · ข้อ ' + th(T.group); $('tsBack').textContent = '‹ เลือกวิชา';
     if (!set) { $('tsSub').textContent = 'ยังไม่ได้นำเข้า'; main.innerHTML = tsEmpty('ข้อนี้ยังไม่ได้นำเข้า'); return; }
