@@ -154,7 +154,15 @@ function lawHref(t,x){if(t.k!==2)return '';const s=String(x.x||'');if(/^ออ�
   const e=encodeURIComponent;
   return 'laws/#/'+book+'/'+e(keys[0])+'?arts='+keys.map(e).join(',')+(set?'&set='+e(set):'')+'&from=plan'}
 function lawLink(t,x){const h=lawHref(t,x);return h?`<a class=open-law href="${h}" onclick="event.stopPropagation()">เปิดตัวบท ›</a>`:''}
-function siHTML(t,x,badge){const on=subOn(t,x.k);return `<div class="si ${on?'on':''}" data-id="${t.id}" data-k="${x.k}" onclick="ts(${t.id},'${x.k}',event)"><span class=ck>${on?'✓':'○'}</span>${badge?`<b class=kb>${'๑๒๓'[t.k-1]}</b>`:''}<span>${subFmt(x.x,t.k)}</span>${lawLink(t,x)}</div>`}
+// ===== เปิดข้อสอบเก่า: ข้อย่อยของงาน ๓ ที่เป็นข้อสอบ (ยกเว้นแปลอังกฤษ/อ่านธง/วันสอบ/พัก) -> practice/?from=plan&day=..&label=.. =====
+function pracHref(t,x){if(t.k!==3)return '';const s=String(x.x||'').trim();
+  if(/^แปล/.test(s)&&/อังกฤษ/.test(s))return '';
+  if(/^(อ่านธง|พัก|สอบ\s*[—-]|ไม่บังคับ|ทบทวนคำศัพท์)/.test(s))return '';
+  if(!/(ข้อสอบ|เขียนตอบ|เขียนเต็ม|จดโครง|ปิดธง|\d\s*ข้อ)/.test(s))return '';
+  const lab=s.length>70?s.slice(0,70).replace(/\s+\S*$/,'')+'…':s;
+  return 'practice/?from=plan&day='+encodeURIComponent(thd(t.date))+'&label='+encodeURIComponent(lab)}
+function pracLink(t,x){const h=pracHref(t,x);return h?`<a class=open-law href="${h}" onclick="event.stopPropagation()">เปิดข้อสอบ ›</a>`:''}
+function siHTML(t,x,badge){const on=subOn(t,x.k);return `<div class="si ${on?'on':''}" data-id="${t.id}" data-k="${x.k}" onclick="ts(${t.id},'${x.k}',event)"><span class=ck>${on?'✓':'○'}</span>${badge?`<b class=kb>${'๑๒๓'[t.k-1]}</b>`:''}<span>${subFmt(x.x,t.k)}</span>${lawLink(t,x)}${pracLink(t,x)}</div>`}
 const slotLbl=t=>t.k===2?'<div class="slot am">🌅 เช้า · ท่องตัวบทเรื่องของวัน</div>':t.k===1?'<div class="slot pm">🌤 บ่าย · เนื้อหา (ฟังติว · ถ้าไม่ฟังให้อ่าน)</div>':'<div class="slot wr">✍️ เขียนตอบ / ข้อสอบ</div>';
 function taskHTML(t,s){const done=st.done[t.id];
   const G=subsOf(t),all=G.flatMap(g=>g.items),nd=all.filter(x=>subOn(t,x.k)).length;

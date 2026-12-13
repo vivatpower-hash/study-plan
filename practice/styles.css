@@ -297,3 +297,11 @@ textarea{resize:vertical;line-height:1.6;min-height:120px}
 @media (max-width:900px){#vPrac .tools{gap:6px;padding:8px 8px}#vPrac .modes button{padding:4px 11px;font-size:16px}#vPrac .tool{padding:4px 10px}#vPrac .ink-swatch{width:28px;height:28px}#vPrac .pages .lbl{display:none}}
 
 .secline>.it{margin-bottom:0}
+
+/* opened from the study plan (?from=plan): banner + ‹ กลับแผน (hidden otherwise) */
+.planbar{flex:none;display:flex;align-items:center;gap:12px;padding:7px 18px;background:#FFF3D6;border-bottom:1.5px solid #F0C36A;color:#7a4b00;font-weight:700;font-size:15px}
+.planbar[hidden],.planback[hidden]{display:none!important}
+.planbar .pb-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.planbar .pb-hint{margin-left:auto;flex:none;font-weight:600;white-space:nowrap}
+.planback{background:#1f3a5f;color:#fff}
+@media (orientation:portrait){.planbar{flex-wrap:wrap;gap:2px 12px;font-size:14px}.planbar .pb-txt{flex:1 1 100%}.planbar .pb-hint{margin-left:0}}

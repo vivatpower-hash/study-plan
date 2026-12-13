@@ -1,9 +1,9 @@
 /* Study-plan service worker.
-   Scope: /study-plan/  — does NOT handle /study-plan/notebook/ or /study-plan/laws/ (those apps have their own SW).
+   Scope: /study-plan/  — does NOT handle /study-plan/notebook/, /study-plan/laws/ or /study-plan/practice/ (those apps have their own SW).
    HTML/plan data: network-first, cache fallback (online users get plan updates).
    Cache name is versioned so a new deploy (changed sw.js) drops the old cache.
 */
-const VERSION = 'sp-v1-12072040';
+const VERSION = 'sp-v2-12130810';
 const CACHE = 'study-plan-' + VERSION;
 const CORE = ['./', './index.html', './icon.png', './manifest.webmanifest', './vendor/fflate.min.js', './vendor/qrcode.js'];
 
@@ -11,7 +11,8 @@ function isNestedApp(url) {
   try {
     const p = new URL(url, self.location.href).pathname;
     return p.includes('/notebook/') || /\/notebook\/?$/.test(p)
-        || p.includes('/laws/') || /\/laws\/?$/.test(p);
+        || p.includes('/laws/') || /\/laws\/?$/.test(p)
+        || p.includes('/practice/') || /\/practice\/?$/.test(p);
   } catch (e) {
     return false;
   }

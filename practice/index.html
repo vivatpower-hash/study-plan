@@ -28,16 +28,19 @@
     <div class="ttl"><h1>ฝึกทำข้อสอบเก่า</h1><div class="sub">เลือกชุดข้อสอบ · ข้อมูลอยู่ในเครื่องนี้เท่านั้น</div></div>
     <div class="hbtns"><button class="pill mint" id="importBtnH">นำเข้า</button></div>
   </header>
+  <div class="planbar" hidden><span class="pb-txt"></span><span class="pb-hint">ทำเสร็จแล้วกด “‹ กลับแผน” เพื่อกลับไปติ๊กในแผน</span></div>
   <main class="hub scroll" id="homeMain"></main>
 </section>
 
 <!-- ============ 0b. TABSET (ศาล / อัยการ) ============ -->
 <section id="vTs" class="view">
   <header class="hdr">
+    <a class="back planback" href="../" hidden>‹ กลับแผน</a>
     <button class="back" id="tsBack">‹ ชุดข้อสอบ</button>
     <div class="ttl"><h1 id="tsTitle"></h1><div class="sub" id="tsSub"></div></div>
     <div class="hbtns"><button class="pill mint" id="importBtnT">นำเข้า</button></div>
   </header>
+  <div class="planbar" hidden><span class="pb-txt"></span><span class="pb-hint">ทำเสร็จแล้วกด “‹ กลับแผน” เพื่อกลับไปติ๊กในแผน</span></div>
   <div class="tabbar" id="tsTabs" hidden></div>
   <main class="tsmain scroll" id="tsMain"></main>
 </section>
@@ -45,6 +48,7 @@
 <!-- ============ 1. PICKER ============ -->
 <section id="vPick" class="view">
   <header class="hdr">
+    <a class="back planback" href="../" hidden>‹ กลับแผน</a>
     <button class="back" id="homeBtn">‹ ชุดข้อสอบ</button>
     <div class="ttl"><h1>ฝึกทำข้อสอบเก่า</h1><div class="sub" id="pickSub">เลือกข้อ · เขียน · จับเวลา · เทียบธง</div></div>
     <div class="hbtns">
@@ -52,6 +56,7 @@
       <button class="pill pink big" id="captureBtn">+ ถ่ายโจทย์</button>
     </div>
   </header>
+  <div class="planbar" hidden><span class="pb-txt"></span><span class="pb-hint">ทำเสร็จแล้วกด “‹ กลับแผน” เพื่อกลับไปติ๊กในแผน</span></div>
   <div class="filters">
     <div class="chips" id="subjChips"></div>
     <div class="frow">
@@ -75,6 +80,7 @@
 <!-- ============ 2. PRACTICE ============ -->
 <section id="vPrac" class="view">
   <header class="hdr">
+    <a class="back planback" href="../" hidden>‹ กลับแผน</a>
     <button class="back" id="pracBack">‹ เลือกข้อ</button>
     <div class="ttl"><h1 id="pracTitle"></h1><div class="sub" id="pracSub"></div></div>
     <div class="timer" id="timer">
@@ -85,6 +91,7 @@
       </div>
     </div>
   </header>
+  <div class="planbar" hidden><span class="pb-txt"></span><span class="pb-hint">ทำเสร็จแล้วกด “‹ กลับแผน” เพื่อกลับไปติ๊กในแผน</span></div>
   <main class="prac" id="pracMain">
     <aside class="qpane" id="qpane">
       <div class="qhead">
@@ -143,10 +150,12 @@
 <!-- ============ 3. CAPTURE / EDIT ============ -->
 <section id="vCap" class="view">
   <header class="hdr">
+    <a class="back planback" href="../" hidden>‹ กลับแผน</a>
     <button class="back" id="capBack">‹ เลือกข้อ</button>
     <div class="ttl"><h1 id="capTitle">ถ่ายโจทย์เข้าคลัง</h1><div class="sub">ภาพและข้อความเก็บในเครื่องนี้เท่านั้น · ไม่อัปโหลด</div></div>
     <div class="hbtns"><button class="pill red" id="capDelete" hidden>ลบข้อนี้</button></div>
   </header>
+  <div class="planbar" hidden><span class="pb-txt"></span><span class="pb-hint">ทำเสร็จแล้วกด “‹ กลับแผน” เพื่อกลับไปติ๊กในแผน</span></div>
   <main class="cap scroll">
     <div class="capcol">
       <div class="card">

@@ -1218,6 +1218,19 @@ async function importTabset(d) {
   if ($('vTs').classList.contains('on')) renderTs(); else if ($('vHome').classList.contains('on')) renderHome();
 }
 
+/* opened from the study plan: practice/?from=plan&day=..&label=.. (same as the laws reader pattern) */
+(function planContext() {
+  let sp; try { sp = new URLSearchParams(location.search); } catch (e) { return; }
+  if (sp.get('from') !== 'plan') return;
+  const day = (sp.get('day') || '').trim(), label = (sp.get('label') || '').trim();
+  const txt = ['📌 มาจากแผน', day, label].filter(Boolean).join(' · ');
+  document.querySelectorAll('.planbar').forEach(b => { b.querySelector('.pb-txt').textContent = txt; b.hidden = false; });
+  document.querySelectorAll('.planback').forEach(a => { a.hidden = false; });
+  const hb = document.querySelector('#vHome .hdr a.back:not(.planback)');
+  if (hb) { hb.textContent = '‹ กลับแผน'; }
+  document.body.classList.add('from-plan');
+})();
+
 /* =====================================================================
    BOOT
    ===================================================================== */
