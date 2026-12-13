@@ -155,12 +155,27 @@ function lawHref(t,x){if(t.k!==2)return '';const s=String(x.x||'');if(/^ออ�
   return 'laws/#/'+book+'/'+e(keys[0])+'?arts='+keys.map(e).join(',')+(set?'&set='+e(set):'')+'&from=plan'}
 function lawLink(t,x){const h=lawHref(t,x);return h?`<a class=open-law href="${h}" onclick="event.stopPropagation()">เปิดตัวบท ›</a>`:''}
 // ===== เปิดข้อสอบเก่า: ข้อย่อยของงาน ๓ ที่เป็นข้อสอบ (ยกเว้นแปลอังกฤษ/อ่านธง/วันสอบ/พัก) -> practice/?from=plan&day=..&label=.. =====
+function pracSubj(s){s=String(s||'').split(' · ')[0];
+  if(/วิ\.?\s*แพ่ง/.test(s))return 'วิ.แพ่ง';if(/วิ\.?\s*อาญา/.test(s))return 'วิ.อาญา';
+  if(/พระธรรมนูญ/.test(s))return 'พระธรรมนูญ';if(/วิ\.?\s*แขวง/.test(s))return 'วิแขวง';
+  if(/รัฐธรรมนูญ/.test(s))return 'รัฐธรรมนูญ';if(/พยาน/.test(s))return 'พยาน';
+  if(/องค์กรอัยการ/.test(s))return 'องค์กรอัยการ';if(/แรงงาน/.test(s))return 'แรงงาน';
+  if(/ปกครอง/.test(s)&&!/อำนาจปกครอง/.test(s))return 'ปกครอง';if(/เยาวชน/.test(s))return 'เยาวชน';if(/ผู้บริโภค/.test(s))return 'ผู้บริโภค';if(/ล้มละลาย/.test(s))return 'ล้มละลาย';
+  if(/แพ่ง/.test(s)||/มรดก|ครอบครัว|นิติกรรม|สัญญา/.test(s))return 'แพ่ง';if(/อาญา/.test(s))return 'อาญา';return ''}
+function pracSet(s){s=String(s||'');
+  if(/อัยการผู้ช่วย|ข้อสอบ:\s*อัยการ/.test(s))return 'prosecutor';
+  if(/ข้อสอบ:\s*ผู้ช่วย/.test(s))return 'court';
+  const f=/ผช/.test(s),o=/อก\./.test(s);if(f&&!o)return 'court';if(o&&!f)return 'prosecutor';return ''}
 function pracHref(t,x){if(t.k!==3)return '';const s=String(x.x||'').trim();
   if(/^แปล/.test(s)&&/อังกฤษ/.test(s))return '';
   if(/^(อ่านธง|พัก|สอบ\s*[—-]|ไม่บังคับ|ทบทวนคำศัพท์)/.test(s))return '';
   if(!/(ข้อสอบ|เขียนตอบ|เขียนเต็ม|จดโครง|ปิดธง|\d\s*ข้อ)/.test(s))return '';
   const lab=s.length>70?s.slice(0,70).replace(/\s+\S*$/,'')+'…':s;
-  return 'practice/?from=plan&day='+encodeURIComponent(thd(t.date))+'&label='+encodeURIComponent(lab)}
+  let src=s,setSrc=s;
+  if(/^แล้วเลือก/.test(s)){const G=subsOf(t);outer:for(let gi=0;gi<G.length;gi++){const k=G[gi].items.findIndex(y=>y.k===x.k);if(k<0)continue;for(let q=k-1;q>=0;q--){src=G[gi].items[q].x;break outer}if(gi>0&&G[gi-1].items.length){src=G[gi-1].items[G[gi-1].items.length-1].x;break}break}}
+  if(!pracSet(setSrc))setSrc=t.l||t.f||'';
+  const sj=pracSubj(src),st2=pracSet(setSrc)||pracSet(src);
+  return 'practice/?from=plan&day='+encodeURIComponent(thd(t.date))+'&label='+encodeURIComponent(lab)+(sj?'&subj='+encodeURIComponent(sj):'')+(st2?'&set='+st2:'')}
 function pracLink(t,x){const h=pracHref(t,x);return h?`<a class=open-law href="${h}" onclick="event.stopPropagation()">เปิดข้อสอบ ›</a>`:''}
 function siHTML(t,x,badge){const on=subOn(t,x.k);return `<div class="si ${on?'on':''}" data-id="${t.id}" data-k="${x.k}" onclick="ts(${t.id},'${x.k}',event)"><span class=ck>${on?'✓':'○'}</span>${badge?`<b class=kb>${'๑๒๓'[t.k-1]}</b>`:''}<span>${subFmt(x.x,t.k)}</span>${lawLink(t,x)}${pracLink(t,x)}</div>`}
 const slotLbl=t=>t.k===2?'<div class="slot am">🌅 เช้า · ท่องตัวบทเรื่องของวัน</div>':t.k===1?'<div class="slot pm">🌤 บ่าย · เนื้อหา (ฟังติว · ถ้าไม่ฟังให้อ่าน)</div>':'<div class="slot wr">✍️ เขียนตอบ / ข้อสอบ</div>';

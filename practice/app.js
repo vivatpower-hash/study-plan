@@ -1219,6 +1219,7 @@ async function importTabset(d) {
 }
 
 /* opened from the study plan: practice/?from=plan&day=..&label=.. (same as the laws reader pattern) */
+const PLAN = { fromPlan: false };
 (function planContext() {
   let sp; try { sp = new URLSearchParams(location.search); } catch (e) { return; }
   if (sp.get('from') !== 'plan') return;
@@ -1229,7 +1230,59 @@ async function importTabset(d) {
   const hb = document.querySelector('#vHome .hdr a.back:not(.planback)');
   if (hb) { hb.textContent = '‹ กลับแผน'; }
   document.body.classList.add('from-plan');
+  PLAN.fromPlan = true; PLAN.subj = (sp.get('subj') || '').trim(); PLAN.set = (sp.get('set') || '').trim();
 })();
+
+
+/* from the study plan with &subj=..(&set=court|prosecutor): open that subject's exam screen directly */
+const subjKey = s => normTsSubj(String(s == null ? '' : s)).replace(/[\s.]/g, '');
+function planHint(msg) {
+  document.querySelectorAll('.planbar .pb-hint').forEach(h => { h.textContent = msg; });
+}
+async function planJump() {
+  await loadTs();
+  const qs = await DB.all('questions');
+  if (!T.sets.length && !qs.length) {
+    show('vHome');
+    planHint('ยังไม่มีไฟล์ข้อสอบในเครื่องนี้ — กด “นำเข้า” มุมขวาบนเพื่อใส่ไฟล์ .json ก่อน');
+    return;
+  }
+  const want = subjKey(PLAN.subj);
+  if (!want && !PLAN.set) return;            // no subject in the link -> home hub as before
+  const courtHas = sj => T.sets.some(s => s.exam === 'court' && subjKey(s.subject) === subjKey(sj));
+  const prosYears = sj => T.sets.filter(s => s.exam === 'prosecutor' && (!sj || s.items.some(it => subjKey(it.subject) === subjKey(sj)))).sort((a, b) => b.year - a.year);
+  const openCourt = async sj => {
+    T.exam = 'court'; T.group = null;
+    T.subject = sj ? (courtSubjectList().map(x => x[0]).find(x => subjKey(x) === subjKey(sj)) || sj) : null;
+    show('vTs'); await renderTs();
+  };
+  const openPros = async sj => {
+    const ys = prosYears(sj);
+    T.exam = 'prosecutor'; T.subject = null; T.group = ys.length ? ys[0].year : null;
+    show('vTs'); await renderTs();
+    if (sj && ys.length) {
+      const h = [...$('tsMain').querySelectorAll('.secttl h2')].find(e => subjKey(e.textContent) === subjKey(sj));
+      if (h) h.closest('.secttl').scrollIntoView({ block: 'start' });
+    }
+  };
+  const order = PLAN.set === 'prosecutor' ? ['prosecutor', 'court'] : ['court', 'prosecutor'];
+  if (want) {
+    for (const kind of order) {
+      if (kind === 'court' && courtHas(PLAN.subj)) { await openCourt(PLAN.subj); return; }
+      if (kind === 'prosecutor' && prosYears(PLAN.subj).length) { await openPros(PLAN.subj); return; }
+    }
+    const bank = qs.find(q => subjKey(q.subject) === want);
+    if (bank) {
+      S.f = Object.assign({}, S.f, { subj: bank.subject }); S.sel = null;
+      show('vPick'); renderPicker(); return;
+    }
+  }
+  // subject not imported anywhere (or link names only the exam set): open that exam's subject list / latest year
+  if (order[0] === 'prosecutor' && T.sets.some(s => s.exam === 'prosecutor')) { await openPros(null); return; }
+  if (T.sets.some(s => s.exam === 'court')) { await openCourt(want ? PLAN.subj : null); return; }
+  if (T.sets.some(s => s.exam === 'prosecutor')) { await openPros(null); return; }
+  if (qs.length) { show('vPick'); renderPicker(); return; }
+}
 
 /* =====================================================================
    BOOT
@@ -1242,7 +1295,8 @@ async function importTabset(d) {
     const open = await DB.meta('openQ');
     await renderHome();
     const ot = await DB.meta('openTs');
-    if (open && await DB.get('questions', open)) openPractice(open);
+    if (PLAN.fromPlan) await planJump();
+    else if (open && await DB.get('questions', open)) openPractice(open);
     else if (ot && ot.key && T.sets.some(s => s.key === ot.key)) await openTsItem(ot.key, ot.itemId, ot.mode);
   } catch (e) { console.error(e); toast('เปิดฐานข้อมูลในเครื่องไม่ได้', 4000); }
   window.__ready = true;
