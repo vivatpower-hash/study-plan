@@ -50,6 +50,7 @@ input[type=date]{font:inherit;padding:6px}
 html{-webkit-text-size-adjust:100%}.task .txt{min-width:0}.si>span:last-child{min-width:0;overflow-wrap:anywhere}
 .si{flex-wrap:wrap}.si>span:not(.ck){flex:1 1 12em;min-width:0;overflow-wrap:anywhere}
 .open-law{margin-left:auto;flex:0 0 auto;align-self:center;color:#0f2a4d;font-weight:800;font-size:.92em;line-height:1.2;text-decoration:none;background:#dfe8f5;padding:5px 12px;border-radius:999px;white-space:nowrap;border:2px solid #1f3a5f}
+.si.ret-hl{outline:3px solid #f0a020;outline-offset:1px;box-shadow:0 0 0 6px rgba(255,196,60,.35)}
 .open-law:active{background:#c9d8ee}button,.si,nav button,.tag{touch-action:manipulation}
 @media (min-width:700px){
  body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
@@ -195,7 +196,7 @@ function view(v){SUPD=null;document.querySelectorAll('nav button').forEach(b=>b.
   if(v==='qs'){qView();window._v=v;return}
   if(v==='today'){const day=td<st.start?st.start:td;
     M.innerHTML=(td<st.start?'<div class=muted>แผนเริ่ม '+thd(st.start)+'</div>':'')+dayHTML(day,'',1)+'<div class=sec>พรุ่งนี้</div>'+dayHTML(add(day,1))}
-  else if(v==='all'){let h='';for(let s=st.start;s<=lastDay();s=add(s,1))h+=dayHTML(s);M.innerHTML=h;const e=document.getElementById('d'+td);if(e)e.scrollIntoView()}
+  else if(v==='all'){_RETALL=null;let h='';for(let s=st.start;s<=lastDay();s=add(s,1))h+=dayHTML(s);M.innerHTML=h;const e=document.getElementById('d'+td);if(e&&!_RETALL)e.scrollIntoView()}
   else{M.innerHTML=`<div class=day><b>วันเข้าเวร</b><p class=muted>แตะป้ายวันในหน้า "ทั้งแผน" เพื่อสลับเป็นวันเวร งานของวันนั้นจะเปลี่ยนเป็นแบบเบา (ท่อง + ข้อสอบ 1 ข้อ) โดยเนื้อหายังล็อกเหมือนเดิม</p>
   <input type=date id=dd> <button class=pri onclick="dt(document.getElementById('dd').value)">สลับวันเวร</button><p class=muted>วันเวรตอนนี้: ${st.duty.sort().map(thd).join(', ')||'ยังไม่ได้ใส่'}</p></div>
   <div class=day><b>สำรองข้อมูล</b><p class=muted>ข้อมูลเก็บในเครื่องนี้เท่านั้น กดคัดลอกไว้เป็นระยะ · ย้ายไปอีกเครื่องใช้ปุ่มย้ายข้อมูล</p><button onclick="navigator.clipboard.writeText(JSON.stringify({duty:st.duty,done:st.done,moved:st.moved,sub:st.sub||{},actual:A}));alert('คัดลอกแล้ว')">คัดลอกข้อมูล</button> <button onclick="imp()">นำเข้าข้อมูล</button> <button class=pri onclick="xferOut()">ย้ายข้อมูล</button></div>
@@ -373,7 +374,36 @@ function xferDo(){const src=window._xferSrc;if(!src)return;xferApply(src);window
 function xferCheckHash(){const h=location.hash||'';if(h.indexOf('#import=')!==0)return;let raw=h.slice(8);try{raw=decodeURIComponent(raw)}catch(e){}setTimeout(function(){xferReady(raw)},0)}
 addEventListener('hashchange',xferCheckHash);
 
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>view(b.dataset.v));view('today');
+
+// ===== กลับจากตัวบท/ข้อสอบ: จำตำแหน่งเดิมในแผน แล้วกลับมาที่เดิม =====
+const RETK='judgeplan_return_pos';let _RETALL=null,_RET=null;
+function retSave(a){try{
+  const row=a.closest('.si');if(!row)return;
+  const same=[...document.querySelectorAll('.si[data-id="'+row.dataset.id+'"][data-k="'+row.dataset.k+'"]')];
+  const o={ts:Date.now(),y:scrollY,v:window._v||'today',id:row.dataset.id,k:row.dataset.k,n:Math.max(0,same.indexOf(row)),top:Math.round(row.getBoundingClientRect().top),
+    det:[...document.querySelectorAll('details')].map(d=>d.open?1:0)};
+  const j=JSON.stringify(o);try{sessionStorage.setItem(RETK,j)}catch(e){}try{localStorage.setItem(RETK,j)}catch(e){}
+}catch(e){}}
+document.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('a.open-law');if(!a)return;const h=a.getAttribute('href')||'';if(/^(laws|practice)\//.test(h))retSave(a)},true);
+function retTake(){let best=null;for(const S of [sessionStorage,localStorage]){try{const r=S.getItem(RETK);if(r){const o=JSON.parse(r);if(o&&(!best||o.ts>best.ts))best=o}}catch(e){}}
+  try{sessionStorage.removeItem(RETK)}catch(e){}try{localStorage.removeItem(RETK)}catch(e){}
+  if(!best||!best.ts||Date.now()-best.ts>12*3600e3)return null;return best}
+function retRow(o){const same=[...document.querySelectorAll('.si[data-id="'+o.id+'"][data-k="'+o.k+'"]')];
+  if(!same.length)return null;let best=same[Math.min(o.n||0,same.length-1)],bd=1e9;
+  for(const el of same){const d=Math.abs(el.getBoundingClientRect().top+(scrollY-o.y)-o.top);if(d<bd){bd=d;best=el}}
+  return best}
+function retFlash(el){if(!el)return;el.classList.add('ret-hl');setTimeout(()=>el.classList.remove('ret-hl'),2200)}
+function retApply(o){try{
+  const ds=document.querySelectorAll('details');(o.det||[]).forEach((v,i)=>{if(ds[i])ds[i].open=!!v});
+  const go=()=>{restoreScroll(o.y);const el=retRow(o);if(!el)return null;
+    const r=el.getBoundingClientRect();if(Math.abs(r.top-o.top)>4)restoreScroll(Math.max(0,scrollY+(r.top-o.top)));return el};
+  go();requestAnimationFrame(()=>{go();requestAnimationFrame(()=>{go();retFlash(retRow(o))})});
+  setTimeout(go,250);
+}catch(e){console.error(e)}}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>view(b.dataset.v));
+_RET=retTake();if(_RET&&_RET.v&&_RET.v!=='today'){if(_RET.v==='all')_RETALL=1;view(_RET.v)}else view('today');
+if(_RET)retApply(_RET);
+addEventListener('pageshow',e=>{if(!e.persisted)return;const o=retTake();if(o){if(o.v&&o.v!==_v)view(o.v);retApply(o)}});
 xferCheckHash();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});}
 (function(){const n=document.querySelector('nav');if(!n||!window.visualViewport)return;const pin=function(){const vv=visualViewport,g=innerHeight-(vv.height+vv.offsetTop);n.style.bottom=(g>0?g:0)+'px'};visualViewport.addEventListener('resize',pin);visualViewport.addEventListener('scroll',pin);addEventListener('resize',pin);pin()})();

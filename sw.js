@@ -3,7 +3,7 @@
    HTML/plan data: network-first, cache fallback (online users get plan updates).
    Cache name is versioned so a new deploy (changed sw.js) drops the old cache.
 */
-const VERSION = 'sp-v3-12130203';
+const VERSION = 'sp-v3-12130740';
 const CACHE = 'study-plan-' + VERSION;
 const CORE = ['./', './index.html', './icon.png', './manifest.webmanifest', './vendor/fflate.min.js', './vendor/qrcode.js'];
 
