@@ -1044,21 +1044,42 @@ async function loadTs() {
   T.prog = new Map((await DB.all('tsprog')).map(p => [p.id, p]));
 }
 function tsStat(sets) { let n = 0, d = 0; sets.forEach(s => s.items.forEach(it => { n++; if (tsIsDone(s.key, it.id)) d++; })); return { n, d }; }
-async function renderHome() {
-  await loadTs();
-  const nOld = (await DB.all('questions')).length;
-  const c = tsStat(T.sets.filter(s => s.exam === 'court')), p = tsStat(T.sets.filter(s => s.exam === 'prosecutor'));
-  const cnt = x => x.n ? 'ทำแล้ว ' + th(x.d) + '/' + th(x.n) : 'ยังไม่ได้นำเข้า';
-  $('homeMain').innerHTML =
-    '<button class="hcard court" data-go="court"><span class="hi">⚖️</span><span class="hn">ข้อสอบศาล</span><span class="hd">แพ่ง · อาญา · วิ.แพ่ง · วิ.อาญา · กม.พิเศษ · พยาน · พระธรรมนูญ · รัฐธรรมนูญ</span><span class="hc">' + cnt(c) + '</span></button>' +
-    '<button class="hcard pros" data-go="prosecutor"><span class="hi">🏛️</span><span class="hn">ข้อสอบอัยการ</span><span class="hd">แยกตามปี · ในแต่ละปีแยกวิชา</span><span class="hc">' + cnt(p) + '</span></button>' +
-    '<button class="hcard old" data-go="old"><span class="hi">⏱️</span><span class="hn">ฝึกเขียนจับเวลา</span><span class="hd">ข้อสอบที่ถ่าย/นำเข้าแบบเดิม</span><span class="hc gray">' + th(nOld) + ' ข้อ</span></button>';
-  $('homeMain').querySelectorAll('[data-go]').forEach(b => b.onclick = async () => {
+/* hub is painted SYNCHRONOUSLY (before any IndexedDB call) so it can never be a blank page */
+function homeErrHTML() {
+  return '<div class="hnote err"><div class="hn">⚠️ เปิดฐานข้อมูลข้อสอบในเครื่องไม่ได้</div><div class="hd">ลองปิดแอปแล้วเปิดใหม่ หรือกดลองใหม่ — ถ้ายังไม่ได้ ยังนำเข้าไฟล์ข้อสอบ (.json) ใหม่ได้</div><div class="hrow"><button class="bigimp" data-act="retry">ลองใหม่</button><button class="bigimp alt" data-act="import">นำเข้าไฟล์ข้อสอบ (.json)</button></div></div>';
+}
+function homeEmptyHTML() {
+  return '<div class="hnote"><div class="hi">📂</div><div class="hn">ยังไม่มีไฟล์ข้อสอบในเครื่องนี้</div><div class="hd">นำเข้าไฟล์ข้อสอบ (.json) ครั้งเดียว แล้วเลือกวิชาที่จะทำได้เลย</div><div class="hrow"><button class="bigimp" data-act="import">นำเข้าไฟล์ข้อสอบ (.json)</button></div></div>';
+}
+function wireHome() {
+  const hm = $('homeMain');
+  hm.querySelectorAll('[data-act="import"]').forEach(b => b.onclick = () => $('importFile').click());
+  hm.querySelectorAll('[data-act="retry"]').forEach(b => b.onclick = () => location.reload());
+  hm.querySelectorAll('[data-go]').forEach(b => b.onclick = async () => {
     const g = b.dataset.go;
     if (g === 'old') { show('vPick'); await loadAll(); return; }
     T.exam = g; T.subject = null; T.group = null;
     show('vTs'); renderTs();
   });
+}
+function paintHome(c, p, nOld, state) {
+  const cnt = x => state === 'loading' ? 'กำลังโหลด…' : state === 'err' ? 'อ่านข้อมูลไม่ได้' : x.n ? 'ทำแล้ว ' + th(x.d) + '/' + th(x.n) : 'ยังไม่ได้นำเข้า';
+  const top = state === 'err' ? homeErrHTML() : (state === 'ok' && !c.n && !p.n && !nOld) ? homeEmptyHTML() : '';
+  $('homeMain').innerHTML = top +
+    '<button class="hcard court" data-go="court"><span class="hi">⚖️</span><span class="hn">ข้อสอบศาล</span><span class="hd">แพ่ง · อาญา · วิ.แพ่ง · วิ.อาญา · กม.พิเศษ · พยาน · พระธรรมนูญ · รัฐธรรมนูญ</span><span class="hc">' + cnt(c) + '</span></button>' +
+    '<button class="hcard pros" data-go="prosecutor"><span class="hi">🏛️</span><span class="hn">ข้อสอบอัยการ</span><span class="hd">แยกตามปี · ในแต่ละปีแยกวิชา</span><span class="hc">' + cnt(p) + '</span></button>' +
+    '<button class="hcard old" data-go="old"><span class="hi">⏱️</span><span class="hn">ฝึกเขียนจับเวลา</span><span class="hd">ข้อสอบที่ถ่าย/นำเข้าแบบเดิม</span><span class="hc gray">' + (state === 'ok' ? th(nOld) + ' ข้อ' : state === 'loading' ? 'กำลังโหลด…' : 'อ่านข้อมูลไม่ได้') + '</span></button>';
+  wireHome();
+}
+const ZERO = () => ({ n: 0, d: 0 });
+async function renderHome() {
+  let c = ZERO(), p = ZERO(), nOld = 0, state = 'ok';
+  try {
+    await loadTs();
+    nOld = (await DB.all('questions')).length;
+    c = tsStat(T.sets.filter(s => s.exam === 'court')); p = tsStat(T.sets.filter(s => s.exam === 'prosecutor'));
+  } catch (e) { console.error(e); state = 'err'; }
+  paintHome(c, p, nOld, state);
 }
 function gridHTML(set, items) {
   return '<div class="bgrid">' + items.map(it => {
@@ -1287,18 +1308,37 @@ async function planJump() {
 /* =====================================================================
    BOOT
    ===================================================================== */
-(async () => {
+const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+document.querySelectorAll('.planhome').forEach(b => b.onclick = async () => {
   try {
-    const f = await DB.meta('filter'); if (f) S.f = Object.assign(S.f, f);
-    const m = await DB.meta('minutes'); if (m != null) S.minutes = m;
-    await loadAll();
-    const open = await DB.meta('openQ');
-    await renderHome();
-    const ot = await DB.meta('openTs');
-    if (PLAN.fromPlan) await planJump();
-    else if (open && await DB.get('questions', open)) openPractice(open);
-    else if (ot && ot.key && T.sets.some(s => s.key === ot.key)) await openTsItem(ot.key, ot.itemId, ot.mode);
-  } catch (e) { console.error(e); toast('เปิดฐานข้อมูลในเครื่องไม่ได้', 4000); }
+    if ($('vPrac').classList.contains('on') && P.q) {
+      await saveDraft();
+      DB.meta(P.q.ts ? 'openTs' : 'openQ', null); P.q = null;
+    }
+  } catch (e) { console.error(e); }
+  show('vHome'); renderHome();
+});
+(async () => {
+  try { paintHome(ZERO(), ZERO(), 0, 'loading'); } catch (e) { console.error(e); }
+  try {
+    await withTimeout((async () => {
+      await renderHome();                       // hub first: it never waits on anything else
+      const f = await DB.meta('filter'); if (f) S.f = Object.assign(S.f, f);
+      const m = await DB.meta('minutes'); if (m != null) S.minutes = m;
+      await loadAll();
+      const open = await DB.meta('openQ');
+      const ot = await DB.meta('openTs');
+      if (PLAN.fromPlan) await planJump();
+      else if (open && await DB.get('questions', open)) openPractice(open);
+      else if (ot && ot.key && T.sets.some(s => s.key === ot.key)) await openTsItem(ot.key, ot.itemId, ot.mode);
+    })(), 8000);
+  } catch (e) {
+    console.error(e);
+    if ($('homeMain').textContent.includes('กำลังโหลด')) paintHome(ZERO(), ZERO(), 0, 'err');
+    else if (!$('homeMain').querySelector('.hnote.err')) { $('homeMain').insertAdjacentHTML('afterbegin', homeErrHTML()); wireHome(); }
+    show('vHome');
+    toast('เปิดฐานข้อมูลในเครื่องไม่ได้', 4000);
+  }
   window.__ready = true;
 })();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
