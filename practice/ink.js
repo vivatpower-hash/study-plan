@@ -42,6 +42,7 @@ function cssWidth(base, pressure) {
 
 const PEN_BLACK = '#1b2433';
 const PEN_BLUE = '#1238B0'; // exam-style ballpoint, chosen from the toolbar swatch
+const PEN_RED = '#C8102E'; // ballpoint red for conclusions / emphasis
 const PEN_COLOR = PEN_BLUE;
 const NOTES_COLOR = PEN_BLUE;
 const NOTES_WIDTH = 2.3;
@@ -515,6 +516,7 @@ window.LINE = LINE;
 window.A4_RATIO = A4_RATIO;
 window.PEN_BLACK = PEN_BLACK;
 window.PEN_BLUE = PEN_BLUE;
+window.PEN_RED = PEN_RED;
 window.PEN_COLOR = PEN_COLOR;
 window.NOTES_COLOR = NOTES_COLOR;
 window.NOTES_WIDTH = NOTES_WIDTH;

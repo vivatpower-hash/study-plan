@@ -199,19 +199,26 @@ async function appendImages(box, q, want) {
    ===================================================================== */
 const P = { q: null, ink: null, qink: null, notes: { strokes: [], paperW: 0 }, lastInk: 'paper', penColor: '#1b2433', penWidth: 0.5, pages: [], cur: 0, t: null, tab: 'q', revealed: false, fold: false, split: 'third', liveSplit: false, saveT: 0 };
 const PEN_COLOR_KEY = 'practice-pen-color';
+function penPalette() {
+  return [window.PEN_BLACK || '#1b2433', window.PEN_BLUE || window.PEN_COLOR || '#1238B0', window.PEN_RED || '#C8102E'];
+}
+function normPenColor(c) {
+  const pal = penPalette();
+  const hit = pal.find(x => x.toLowerCase() === String(c || '').toLowerCase());
+  return hit || pal[0];
+}
 function loadPenColor() {
   try {
     const v = localStorage.getItem(PEN_COLOR_KEY);
-    if (v === '#1238B0' || v === (window.PEN_BLUE || window.PEN_COLOR)) return window.PEN_BLUE || '#1238B0';
+    if (v) return normPenColor(v);
   } catch (e) {}
-  return window.PEN_BLACK || '#1b2433';
+  return penPalette()[0];
 }
 function savePenColor(c) {
   try { localStorage.setItem(PEN_COLOR_KEY, c); } catch (e) {}
 }
 function setPenColor(c, persist) {
-  const blue = window.PEN_BLUE || window.PEN_COLOR || '#1238B0';
-  P.penColor = (c === blue) ? blue : (window.PEN_BLACK || '#1b2433');
+  P.penColor = normPenColor(c);
   const style = { color: P.penColor };
   if (P.ink) P.ink.setTool(style);
   if (P.qink) P.qink.setTool(style);
